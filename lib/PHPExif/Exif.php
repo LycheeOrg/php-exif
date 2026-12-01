@@ -11,6 +11,63 @@ use DateTime;
  *
  * @category    PHPExif
  * @package     Exif
+ *
+ * Mapped data, keyed by the constants below. Each type is the one its setter accepts.
+ * @phpstan-type ExifData array{
+ *     aperture?: string,
+ *     author?: string,
+ *     headline?: string,
+ *     credit?: string,
+ *     source?: string,
+ *     jobTitle?: string,
+ *     iso?: string,
+ *     exposure?: string,
+ *     exposureBias?: float,
+ *     whiteBalance?: int,
+ *     whiteBalanceTemperature?: int,
+ *     focalDistance?: string,
+ *     width?: string,
+ *     height?: string,
+ *     title?: string,
+ *     caption?: string,
+ *     copyright?: string,
+ *     keywords?: array,
+ *     camera?: string,
+ *     horizontalResolution?: string,
+ *     verticalResolution?: string,
+ *     software?: string,
+ *     focalLength?: string,
+ *     creationdate?: DateTime,
+ *     ColorSpace?: string,
+ *     MimeType?: string,
+ *     FileSize?: int,
+ *     FileName?: string,
+ *     Orientation?: string,
+ *     gps?: string,
+ *     description?: string,
+ *     make?: string,
+ *     altitude?: float,
+ *     longitude?: float,
+ *     latitude?: float,
+ *     imgDirection?: float,
+ *     lens?: string,
+ *     contentIdentifier?: string,
+ *     framerate?: string,
+ *     duration?: string,
+ *     MicroVideoOffset?: string,
+ *     ProjectionType?: string,
+ *     UsePanoramaViewer?: bool,
+ *     FullPanoWidthPixels?: int,
+ *     FullPanoHeightPixels?: int,
+ *     CroppedAreaLeftPixels?: int,
+ *     CroppedAreaTopPixels?: int,
+ *     CroppedAreaImageWidthPixels?: int,
+ *     CroppedAreaImageHeightPixels?: int,
+ *     Sublocation?: string,
+ *     city?: string,
+ *     state?: string,
+ *     country?: string,
+ * }
  */
 class Exif
 {
@@ -72,6 +129,8 @@ class Exif
 
     /**
      * The mapped EXIF data
+     *
+     * @var ExifData
      */
     protected array $data = [];
 
@@ -83,7 +142,7 @@ class Exif
     /**
      * Class constructor
      *
-     * @param array $data
+     * @param ExifData $data
      */
     public function __construct(array $data = [])
     {
@@ -116,7 +175,7 @@ class Exif
     /**
      * Sets the mapped EXIF data
      *
-     * @param array $data The data to set
+     * @param ExifData $data The data to set
      * @return Exif Current instance for chaining
      */
     public function setData(array $data): Exif
@@ -129,7 +188,7 @@ class Exif
     /**
      * Returns the mapped EXIF data
      *
-     * @return array
+     * @return ExifData
      */
     public function getData(): array
     {
@@ -449,7 +508,7 @@ class Exif
         }
 
         if (is_numeric($this->data[self::EXPOSURE])) {
-            return $this->data[self::EXPOSURE] + 0;
+            return (float) $this->data[self::EXPOSURE];
         }
 
         $exposureParts = explode('/', $this->data[self::EXPOSURE]);
@@ -636,12 +695,12 @@ class Exif
     /**
      * Sets the keywords
      *
-     * @param string|array $value
+     * @param string|array $value A single keyword or a list of keywords
      * @return Exif
      */
     public function setKeywords(string|array $value): Exif
     {
-        $this->data[self::KEYWORDS] = $value;
+        $this->data[self::KEYWORDS] = is_array($value) ? $value : [$value];
 
         return $this;
     }

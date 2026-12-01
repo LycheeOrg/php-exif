@@ -27,6 +27,8 @@ class ImageMagick extends AbstractAdapter
 
     /**
      * Contains the mapping of names to IPTC field numbers
+     *
+     * @var array<string, string>
      */
     protected array $iptcMapping = array(
         'iptc:title'       => '2#005',
@@ -71,7 +73,7 @@ class ImageMagick extends AbstractAdapter
         ];
         $profiles = $im->getImageProfiles('iptc');
         $data_iptc = [];
-        if (array_key_exists('iptc', $profiles)) {
+        if (isset($profiles['iptc']) && is_string($profiles['iptc'])) {
             $data_iptc = $this->getIptcData($profiles['iptc']);
         }
 

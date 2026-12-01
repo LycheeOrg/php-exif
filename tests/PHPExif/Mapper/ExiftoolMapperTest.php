@@ -964,4 +964,55 @@ class ExiftoolMapperTest extends \PHPUnit\Framework\TestCase
 
         $this->assertSame(array(Exif::WHITE_BALANCE_TEMPERATURE => 5000), $mapped);
     }
+
+    #[Group('mapper')]
+    public function testMapRawDataKeepsFormattedExposureTimeWhenNotNumeric()
+    {
+        $this->mapper->setNumeric(false);
+        $mapped = $this->mapper->mapRawData(array(
+            Exiftool::EXPOSURETIME => '1/200',
+        ));
+
+        $this->assertSame(array(Exif::EXPOSURE => '1/200'), $mapped);
+    }
+
+    #[Group('mapper')]
+    public function testMapRawDataSkipsNonScalarValues()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            Exiftool::APERTURE         => array('2.8'),
+            Exiftool::DATETIMEORIGINAL => array('2015:04:01 12:11:09'),
+            Exiftool::EXPOSURETIME     => array(0.005),
+            Exiftool::FOCALLENGTH      => array('15 mm'),
+            Exiftool::ISO              => null,
+            Exiftool::GPSLATITUDE      => array('40.333452380556'),
+            Exiftool::GPSALTITUDE      => array('8850'),
+            Exiftool::IMAGEWIDTH_VIDEO => array('1920x1080'),
+        ));
+
+        $this->assertSame(array(), $mapped);
+    }
+
+    #[Group('mapper')]
+    public function testMapRawDataIgnoresNonStringTimezoneOffset()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            Exiftool::DATETIMEORIGINAL   => '2015:04:01 12:11:09',
+            'ExifIFD:OffsetTimeOriginal' => array('+0200'),
+        ));
+
+        $this->assertInstanceOf(\DateTime::class, $mapped[Exif::CREATION_DATE]);
+        $this->assertSame('2015:04:01 12:11:09', $mapped[Exif::CREATION_DATE]->format('Y:m:d H:i:s'));
+    }
+
+    #[Group('mapper')]
+    public function testMapRawDataNormalizesKeywords()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            Exiftool::KEYWORDS => array(2019, 'Paris', 'Paris', array('nested')),
+            Exiftool::SUBJECT  => 'France',
+        ));
+
+        $this->assertSame(array('2019', 'Paris', 'France'), $mapped[Exif::KEYWORDS]);
+    }
 }

@@ -18,11 +18,11 @@ use PHPExif\Hydrator\Mutator;
  */
 abstract class AbstractAdapter implements AdapterInterface
 {
-    /** @var class-string $hydratorClass */
+    /** @var class-string<HydratorInterface> $hydratorClass */
     protected string $hydratorClass = Mutator::class;
     protected ?MapperInterface $mapper = null;
     protected ?HydratorInterface $hydrator = null;
-    /** @var class-string $mapperClass */
+    /** @var class-string<MapperInterface> $mapperClass */
     protected string $mapperClass;
 
     /**
@@ -59,10 +59,10 @@ abstract class AbstractAdapter implements AdapterInterface
     {
         if (null === $this->mapper) {
             // lazy load one
-            /** @var MapperInterface */
             $mapper = new $this->mapperClass();
-
             $this->setMapper($mapper);
+
+            return $mapper;
         }
 
         return $this->mapper;
@@ -90,10 +90,10 @@ abstract class AbstractAdapter implements AdapterInterface
     {
         if (null === $this->hydrator) {
             // lazy load one
-            /** @var HydratorInterface */
             $hydrator = new $this->hydratorClass();
-
             $this->setHydrator($hydrator);
+
+            return $hydrator;
         }
 
         return $this->hydrator;

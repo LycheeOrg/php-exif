@@ -77,7 +77,7 @@ class ImageMagick extends AbstractMapper
      * Maps the ExifTool fields to the fields of
      * the \PHPExif\Exif class
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $map = array(
         self::APERTURE                 => Exif::APERTURE,
@@ -165,27 +165,13 @@ class ImageMagick extends AbstractMapper
                     $value = sprintf('f/%01.1f', $value);
                     break;
                 case self::DATETIMEORIGINAL:
-                    if (preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
+                    $value = $this->normalizeString($value);
+                    if ($value === null || preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
                         continue 2;
                     }
+                    $timezone = $this->extractTimezone($data, 'exif:OffsetTimeOriginal', 'exif:OffsetTime');
                     try {
-                        if (isset($data['exif:OffsetTimeOriginal'])) {
-                            try {
-                                $timezone = new \DateTimeZone($data['exif:OffsetTimeOriginal']);
-                            } catch (\Exception $e) {
-                                $timezone = null;
-                            }
-                            $value = new DateTime($value, $timezone);
-                        } elseif (isset($data['exif:OffsetTime'])) {
-                            try {
-                                $timezone = new \DateTimeZone($data['exif:OffsetTime']);
-                            } catch (\Exception $e) {
-                                $timezone = null;
-                            }
-                            $value = new DateTime($value, $timezone);
-                        } else {
-                            $value = new DateTime($value);
-                        }
+                        $value = new DateTime($value, $timezone);
                     } catch (\Exception $e) {
                         continue 2;
                     }
@@ -205,6 +191,10 @@ class ImageMagick extends AbstractMapper
                     }
                     break;
                 case self::FOCALLENGTH:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     if (strpos($value, ' ') !== false) {
                         $focalLengthParts = explode(' ', $value);
                         $value = reset($focalLengthParts);
@@ -215,10 +205,18 @@ class ImageMagick extends AbstractMapper
                     }
                     break;
                 case self::ISO:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $value = preg_split('/([\s,]+)/', $value)[0];
                     break;
                 case self::XRESOLUTION:
                 case self::YRESOLUTION:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $resolutionParts = explode('/', $value);
                     $value = (int) reset($resolutionParts);
                     break;
@@ -227,9 +225,7 @@ class ImageMagick extends AbstractMapper
                     if ($value === false) {
                         continue 2;
                     }
-                    $latitudeRef = !array_key_exists('exif:GPSLatitudeRef', $data)
-                        || $data['exif:GPSLatitudeRef'] === null || $data['exif:GPSLatitudeRef'] === '' ?
-                        'N' : $data['exif:GPSLatitudeRef'][0];
+                    $latitudeRef = $this->extractGPSRef($data, 'exif:GPSLatitudeRef') ?? 'N';
                     $value *= strtoupper($latitudeRef) === 'S' ? -1 : 1;
                     break;
                 case self::GPSLONGITUDE:
@@ -237,9 +233,7 @@ class ImageMagick extends AbstractMapper
                     if ($value === false) {
                         continue 2;
                     }
-                    $longitudeRef = !array_key_exists('exif:GPSLongitudeRef', $data)
-                        || $data['exif:GPSLongitudeRef'] === null || $data['exif:GPSLongitudeRef'] === '' ?
-                        'E' : $data['exif:GPSLongitudeRef'][0];
+                    $longitudeRef = $this->extractGPSRef($data, 'exif:GPSLongitudeRef') ?? 'E';
                     $value *= strtoupper($longitudeRef) === 'W' ? -1 : 1;
                     break;
                 case self::GPSALTITUDE:
@@ -255,6 +249,10 @@ class ImageMagick extends AbstractMapper
                     break;
                 case self::IMAGEHEIGHT_PNG:
                 case self::IMAGEWIDTH_PNG:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $value_split = explode(",", $value);
 
                     $mappedData[Exif::WIDTH]  = intval($value_split[0]);
@@ -312,9 +310,10 @@ class ImageMagick extends AbstractMapper
         }
 
         // add GPS coordinates, if available
-        if ((isset($mappedData[Exif::LATITUDE])) && (isset($mappedData[Exif::LONGITUDE]))) {
-            $mappedData[Exif::GPS] =
-                sprintf('%s,%s', (string) $mappedData[Exif::LATITUDE], (string) $mappedData[Exif::LONGITUDE]);
+        $latitude = $this->normalizeString($mappedData[Exif::LATITUDE] ?? null);
+        $longitude = $this->normalizeString($mappedData[Exif::LONGITUDE] ?? null);
+        if ($latitude !== null && $longitude !== null) {
+            $mappedData[Exif::GPS] = sprintf('%s,%s', $latitude, $longitude);
         }
         return $mappedData;
     }
@@ -322,13 +321,15 @@ class ImageMagick extends AbstractMapper
     /**
      * Extract GPS coordinates from formatted string
      *
-     * @param string $coordinates
+     * @param mixed $coordinates
      * @return float|false
      */
-    protected function extractGPSCoordinates(string $coordinates): float|false
+    protected function extractGPSCoordinates(mixed $coordinates): float|false
     {
         if (is_numeric($coordinates) === true) {
             return ((float) $coordinates);
+        } elseif (!is_string($coordinates)) {
+            return false;
         } else {
             $m = '!^([0-9]+\/[1-9][0-9]*)(?:,\s*([0-9]+\/[1-9][0-9]*))?(?:,\s*([0-9]+\/[1-9][0-9]*))?$!';
             if (preg_match($m, $coordinates, $matches) === 0) {
@@ -350,11 +351,15 @@ class ImageMagick extends AbstractMapper
     /**
      * Normalize component
      *
-     * @param string $rational
-     * @return float|false
+     * @param mixed $rational
+     * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(string $rational): float|false
+    protected function normalizeComponent(mixed $rational): float|false
     {
+        $rational = $this->normalizeString($rational);
+        if ($rational === null) {
+            return false;
+        }
         $parts = explode('/', $rational, 2);
         if (count($parts) === 1) {
             return (float) $parts[0];

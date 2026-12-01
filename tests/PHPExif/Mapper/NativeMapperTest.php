@@ -617,4 +617,18 @@ class NativeMapperTest extends \PHPUnit\Framework\TestCase
             $this->assertSame(array(), $mapped, 'value: ' . var_export($raw, true));
         }
     }
+
+    #[Group('mapper')]
+    public function testMapRawDataSkipsNonScalarValues()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            Native::DATETIMEORIGINAL => array('2015:04:01 12:11:09'),
+            Native::EXPOSURETIME     => array('1/200'),
+            Native::FOCALLENGTH      => array('15/1'),
+            Native::ISOSPEEDRATINGS  => array(),
+            Native::XRESOLUTION      => array('72/1'),
+        ));
+
+        $this->assertSame(array(), $mapped);
+    }
 }
