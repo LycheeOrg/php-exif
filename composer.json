@@ -33,7 +33,7 @@
         "Imagick"
     ],
     "require": {
-        "php": "^8.2 || ^8.3 || ^8.4 || ^8.5 || ^8.6",
+        "php": "^8.3",
         "ext-fileinfo": "*",
         "fylax/forceutf8": "^5.0.0",
         "php-ffmpeg/php-ffmpeg": "^1.5",
