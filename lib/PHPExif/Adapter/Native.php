@@ -39,7 +39,7 @@ class Native extends AbstractAdapter
     /**
      * List of EXIF sections
      *
-     * @var array
+     * @var array<string>
      */
     protected array $requiredSections = [];
 
@@ -57,6 +57,8 @@ class Native extends AbstractAdapter
 
     /**
      * Contains the mapping of names to IPTC field numbers
+     *
+     * @var array<string, string>
      */
     protected array $iptcMapping = array(
         'title'       => '2#005',
@@ -77,7 +79,7 @@ class Native extends AbstractAdapter
     /**
      * Getter for the EXIF sections
      *
-     * @return array
+     * @return array<string>
      */
     public function getRequiredSections(): array
     {
@@ -87,7 +89,7 @@ class Native extends AbstractAdapter
     /**
      * Setter for the EXIF sections
      *
-     * @param array $sections List of EXIF sections
+     * @param array<string> $sections List of EXIF sections
      * @return \PHPExif\Adapter\Native Current instance for chaining
      */
     public function setRequiredSections(array $sections): Native
@@ -247,7 +249,7 @@ class Native extends AbstractAdapter
     {
         getimagesize($file, $info);
         $arrData = [];
-        if (isset($info['APP13'])) {
+        if (isset($info['APP13']) && is_string($info['APP13'])) {
             try {
                 $iptc = iptcparse($info['APP13']);
             } catch (ImageException) {

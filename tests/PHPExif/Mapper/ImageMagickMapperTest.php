@@ -699,4 +699,21 @@ class ImageMagickMapperTest extends \PHPUnit\Framework\TestCase
             $this->assertSame(array(), $mapped, 'value: ' . var_export($raw, true));
         }
     }
+
+    #[Group('mapper')]
+    public function testMapRawDataSkipsNonScalarValues()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            ImageMagick::APERTURE         => array('28/10'),
+            ImageMagick::DATETIMEORIGINAL => array('2015:04:01 12:11:09'),
+            ImageMagick::EXPOSURETIME     => array('1/200'),
+            ImageMagick::FOCALLENGTH      => array('15/1'),
+            ImageMagick::ISO              => array('200'),
+            ImageMagick::XRESOLUTION      => array('72/1'),
+            ImageMagick::GPSLATITUDE      => array('40/1, 20/1, 0/1'),
+            ImageMagick::IMAGEWIDTH_PNG   => array('800, 600'),
+        ));
+
+        $this->assertSame(array(), $mapped);
+    }
 }

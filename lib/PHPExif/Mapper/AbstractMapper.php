@@ -58,6 +58,91 @@ abstract class AbstractMapper implements MapperInterface
     }
 
     /**
+     * Normalize a scalar value to a string, the same way PHP coerces
+     * an int or a float passed to a string parameter.
+     *
+     * @param mixed $value
+     * @return string|null null if the value is neither a string nor a number
+     */
+    protected function normalizeString(mixed $value): ?string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return null;
+    }
+
+    /**
+     * Normalize keywords (a single keyword or a list of them) to a list of strings.
+     * Keywords that are neither a string nor a number are dropped.
+     *
+     * @param mixed $value
+     * @return list<string>
+     */
+    protected function normalizeKeywords(mixed $value): array
+    {
+        $keywords = [];
+        foreach (is_array($value) ? $value : [$value] as $keyword) {
+            $keyword = $this->normalizeString($keyword);
+            if ($keyword !== null) {
+                $keywords[] = $keyword;
+            }
+        }
+
+        return $keywords;
+    }
+
+    /**
+     * Returns the timezone given by the first offset tag present in the raw data.
+     * Later tags are only fallbacks for a missing tag, not for an invalid one.
+     *
+     * @param array $data The raw data
+     * @param string ...$tags The offset tags (e.g. OffsetTimeOriginal), by priority
+     * @return \DateTimeZone|null null if no tag is present, or the first one present is not a valid timezone
+     */
+    protected function extractTimezone(array $data, string ...$tags): ?\DateTimeZone
+    {
+        foreach ($tags as $tag) {
+            if (!isset($data[$tag])) {
+                continue;
+            }
+            $offset = $this->normalizeString($data[$tag]);
+            if ($offset === null) {
+                return null;
+            }
+            try {
+                return new \DateTimeZone($offset);
+            } catch (\Exception) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns the first character of a GPS reference tag in the raw data,
+     * e.g. "S" for "South", or "1" / "\x01" for below sea level.
+     *
+     * @param array $data The raw data
+     * @param string $tag The reference tag
+     * @return string|null null if the tag is missing or empty
+     */
+    protected function extractGPSRef(array $data, string $tag): ?string
+    {
+        $ref = $this->normalizeString($data[$tag] ?? null);
+        if ($ref === null || $ref === '') {
+            return null;
+        }
+
+        return $ref[0];
+    }
+
+    /**
      * Normalize an integer value
      *
      * @param mixed $value

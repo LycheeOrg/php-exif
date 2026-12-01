@@ -92,7 +92,7 @@ class Native extends AbstractMapper
      * Maps the ExifTool fields to the fields of
      * the \PHPExif\Exif class
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $map = array(
         self::APERTUREFNUMBER  => Exif::APERTURE,
@@ -152,6 +152,7 @@ class Native extends AbstractMapper
     public function mapRawData(array $data): array
     {
         $mappedData = [];
+        $keywords = [];
 
         foreach ($data as $field => $value) {
             if ($this->isSection($field) && is_array($value)) {
@@ -172,29 +173,14 @@ class Native extends AbstractMapper
             // manipulate the value if necessary
             switch ($field) {
                 case self::DATETIMEORIGINAL:
-                    if (preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
+                    $value = $this->normalizeString($value);
+                    if ($value === null || preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
                         continue 2;
                     }
+                    // OffsetTimeOriginal (0x9011), then OffsetTime (0x9010)
+                    $timezone = $this->extractTimezone($data, 'UndefinedTag:0x9011', 'UndefinedTag:0x9010');
                     try {
-                        // Check if OffsetTimeOriginal (0x9011) is available
-                        if (isset($data['UndefinedTag:0x9011'])) {
-                            try {
-                                $timezone = new \DateTimeZone($data['UndefinedTag:0x9011']);
-                            } catch (\Exception $e) {
-                                $timezone = null;
-                            }
-                            $value = new DateTime($value, $timezone);
-                        // Check if OffsetTime (0x9010) is available
-                        } elseif (isset($data['UndefinedTag:0x9010'])) {
-                            try {
-                                $timezone = new \DateTimeZone($data['UndefinedTag:0x9010']);
-                            } catch (\Exception $e) {
-                                $timezone = null;
-                            }
-                                $value = new DateTime($value, $timezone);
-                        } else {
-                            $value = new DateTime($value);
-                        }
+                        $value = new DateTime($value, $timezone);
                     } catch (\Exception $e) {
                         // Provided DateTimeOriginal or OffsetTimeOriginal or OffsetTime invalid
                         continue 2;
@@ -230,6 +216,10 @@ class Native extends AbstractMapper
                     }
                     break;
                 case self::FOCALLENGTH:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $parts = explode('/', $value);
                     // Avoid division by zero if focal length is invalid
                     if (end($parts) === '0') {
@@ -239,30 +229,30 @@ class Native extends AbstractMapper
                     }
                     break;
                 case self::ISOSPEEDRATINGS:
-                    $value = explode(" ", (is_array($value) ? $value[0] : $value))[0];
+                    $value = $this->normalizeString(is_array($value) ? ($value[0] ?? null) : $value);
+                    if ($value === null) {
+                        continue 2;
+                    }
+                    $value = explode(" ", $value)[0];
                     break;
                 case self::XRESOLUTION:
                 case self::YRESOLUTION:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $resolutionParts = explode('/', $value);
                     $value = (int) reset($resolutionParts);
                     break;
                 case self::GPSLATITUDE:
-                    $GPSLatitudeRef = 'N';
-                    if (array_key_exists('GPSLatitudeRef', $data)
-                        && $data['GPSLatitudeRef'] !== null && $data['GPSLatitudeRef'][0] !== '') {
-                        $GPSLatitudeRef = $data['GPSLatitudeRef'][0];
-                    }
+                    $GPSLatitudeRef = $this->extractGPSRef($data, 'GPSLatitudeRef') ?? 'N';
                     $value = $this->extractGPSCoordinate((array)$value, $GPSLatitudeRef);
                     if ($value === false) {
                         continue 2;
                     }
                     break;
                 case self::GPSLONGITUDE:
-                    $GPSLongitudeRef = 'E';
-                    if (array_key_exists('GPSLongitudeRef', $data)
-                        && $data['GPSLongitudeRef'] !== null && $data['GPSLongitudeRef'][0] !== '') {
-                        $GPSLongitudeRef = $data['GPSLongitudeRef'][0];
-                    }
+                    $GPSLongitudeRef = $this->extractGPSRef($data, 'GPSLongitudeRef') ?? 'E';
                     $value = $this->extractGPSCoordinate((array)$value, $GPSLongitudeRef);
                     if ($value === false) {
                         continue 2;
@@ -273,13 +263,8 @@ class Native extends AbstractMapper
                     if ($value === false) {
                         continue 2;
                     }
-                    $flp = 1;
-                    if (array_key_exists('GPSAltitudeRef', $data) && $data['GPSAltitudeRef'][0] !== '') {
-                        $flp = (
-                            $data['GPSAltitudeRef'][0] === '1'
-                            || $data['GPSAltitudeRef'][0] === "\u{0001}"
-                        ) ? -1 : 1;
-                    }
+                    $altitudeRef = $this->extractGPSRef($data, 'GPSAltitudeRef');
+                    $flp = ($altitudeRef === '1' || $altitudeRef === "\u{0001}") ? -1 : 1;
                     $value *= $flp;
                     break;
                 case self::IMGDIRECTION:
@@ -291,13 +276,8 @@ class Native extends AbstractMapper
                     // Merge sources of keywords
                 case self::KEYWORDS:
                 case self::SUBJECT:
-                    $xval = is_array($value) ? $value : [$value];
-                    if (!array_key_exists(Exif::KEYWORDS, $mappedData)) {
-                        $mappedData[Exif::KEYWORDS] = $xval;
-                    } else {
-                        $tmp = array_values(array_unique(array_merge($mappedData[Exif::KEYWORDS], $xval)));
-                        $mappedData[Exif::KEYWORDS] = $tmp;
-                    }
+                    $keywords = array_values(array_unique(array_merge($keywords, $this->normalizeKeywords($value))));
+                    $mappedData[Exif::KEYWORDS] = $keywords;
 
                     continue 2;
                 case self::LENS_LR:
@@ -317,9 +297,10 @@ class Native extends AbstractMapper
         }
 
         // add GPS coordinates, if available
-        if ((isset($mappedData[Exif::LATITUDE])) && (isset($mappedData[Exif::LONGITUDE]))) {
-            $mappedData[Exif::GPS] =
-                sprintf('%s,%s', (string) $mappedData[Exif::LATITUDE], (string) $mappedData[Exif::LONGITUDE]);
+        $latitude = $this->normalizeString($mappedData[Exif::LATITUDE] ?? null);
+        $longitude = $this->normalizeString($mappedData[Exif::LONGITUDE] ?? null);
+        if ($latitude !== null && $longitude !== null) {
+            $mappedData[Exif::GPS] = sprintf('%s,%s', $latitude, $longitude);
         }
 
         return $mappedData;
@@ -385,11 +366,15 @@ class Native extends AbstractMapper
     /**
      * Normalize component
      *
-     * @param string $rational
-     * @return float|false
+     * @param mixed $rational
+     * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(string $rational): float|false
+    protected function normalizeComponent(mixed $rational): float|false
     {
+        $rational = $this->normalizeString($rational);
+        if ($rational === null) {
+            return false;
+        }
         $parts = explode('/', $rational, 2);
         if (count($parts) === 1) {
             return (float) $parts[0];

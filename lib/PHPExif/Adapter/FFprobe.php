@@ -134,7 +134,12 @@ class FFprobe extends AbstractAdapter
              ));
 
 
-        $stream = $ffprobe->streams($file)->videos()->first()->all();
+        $video = $ffprobe->streams($file)->videos()->first();
+        if ($video === null) {
+            throw new PhpExifReaderException('Could not find a video stream');
+        }
+
+        $stream = $video->all();
         $format = $ffprobe->format($file)->all();
 
         $data_filename = basename($file);

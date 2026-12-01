@@ -370,6 +370,16 @@ class FFprobeMapperTest extends \PHPUnit\Framework\TestCase
                           'longitude' => '2.295',
                           'altitude' => '-50',
                       ),
+          '+40-074/' => array(
+                          'latitude' => '40',
+                          'longitude' => '-74',
+                          'altitude' => null,
+                      ),
+          'not-a-location' => array(
+                          'latitude' => null,
+                          'longitude' => null,
+                          'altitude' => null,
+                      ),
         );
 
         foreach ($testcase as $key => $expected) {
@@ -491,5 +501,19 @@ class FFprobeMapperTest extends \PHPUnit\Framework\TestCase
             ['Keyword_1', 'Keyword_2'],
             reset($mapped)
         );
+    }
+
+    #[Group('mapper')]
+    public function testMapRawDataSkipsNonScalarValues()
+    {
+        $mapped = $this->mapper->mapRawData(array(
+            FFprobe::DATETIMEORIGINAL      => array('2015-04-01T12:11:09.000000Z'),
+            FFprobe::QUICKTIME_DATE        => array('2015-04-01T12:11:09+0200'),
+            FFprobe::FRAMERATE             => array('30/1'),
+            FFprobe::GPSLATITUDE           => array('+40.7-074.0/'),
+            FFprobe::QUICKTIME_GPSLATITUDE => array('+40.7-074.0/'),
+        ));
+
+        $this->assertSame(array(), $mapped);
     }
 }

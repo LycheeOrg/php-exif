@@ -780,6 +780,13 @@ class ExifTest extends \PHPUnit\Framework\TestCase
                     $propertyValue = $reflProp->getValue($this->exif);
                     $this->assertSame(false, $propertyValue[$value]);
                     break;
+                case 'keywords':
+                    // a single keyword is stored as a list, as getKeywords() returns an array
+                    $this->exif->$setter($expected);
+                    $propertyValue = $reflProp->getValue($this->exif);
+                    $this->assertSame(array($expected), $propertyValue[$value]);
+                    $this->assertSame(array($expected), $this->exif->getKeywords());
+                    break;
                 case 'focalDistance':
                     $setter = 'setFocusDistance';
                     // no break

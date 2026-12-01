@@ -44,7 +44,7 @@ class FFprobe extends AbstractMapper
      * Maps the ExifTool fields to the fields of
      * the \PHPExif\Exif class
      *
-     * @var array
+     * @var array<string, string>
      */
     protected $map = array(
         self::HEIGHT           => Exif::HEIGHT,
@@ -110,6 +110,10 @@ class FFprobe extends AbstractMapper
             // manipulate the value if necessary
             switch ($field) {
                 case self::DATETIMEORIGINAL:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     // QUICKTIME_DATE contains data on timezone
                     // only set value if QUICKTIME_DATE has not been used
                     if (!isset($mappedData[Exif::CREATION_DATE])
@@ -128,7 +132,8 @@ class FFprobe extends AbstractMapper
 
                     break;
                 case self::QUICKTIME_DATE:
-                    if (preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
+                    $value = $this->normalizeString($value);
+                    if ($value === null || preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
                         continue 2;
                     }
                     try {
@@ -146,6 +151,10 @@ class FFprobe extends AbstractMapper
                     break;
                 case self::GPSLATITUDE:
                 case self::GPSLONGITUDE:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $matches = [];
                     preg_match('/^([+-][0-9\.]+)([+-][0-9\.]+)\/$/', $value, $matches);
                     if (count($matches) === 3 &&
@@ -158,6 +167,10 @@ class FFprobe extends AbstractMapper
                 case self::QUICKTIME_GPSALTITUDE:
                 case self::QUICKTIME_GPSLATITUDE:
                 case self::QUICKTIME_GPSLONGITUDE:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $location_data = $this->readISO6709($value);
                     $mappedData[Exif::LATITUDE]  = $location_data['latitude'];
                     $mappedData[Exif::LONGITUDE] = $location_data['longitude'];
@@ -177,17 +190,16 @@ class FFprobe extends AbstractMapper
         }
 
         // add GPS coordinates, if available
-        if ((isset($mappedData[Exif::LATITUDE])) && (isset($mappedData[Exif::LONGITUDE]))) {
-            $mappedData[Exif::GPS] = sprintf(
-                '%s,%s',
-                (string) $mappedData[Exif::LATITUDE],
-                (string) $mappedData[Exif::LONGITUDE]
-            );
+        $latitude = $this->normalizeString($mappedData[Exif::LATITUDE] ?? null);
+        $longitude = $this->normalizeString($mappedData[Exif::LONGITUDE] ?? null);
+        if ($latitude !== null && $longitude !== null) {
+            $mappedData[Exif::GPS] = sprintf('%s,%s', $latitude, $longitude);
         }
 
         // Swap width and height if needed
-        if (isset($data['tags']) && isset($data['tags']['rotate'])
-            && ($data['tags']['rotate'] === '90' || $data['tags']['rotate'] === '270')) {
+        $tags = $data['tags'] ?? null;
+        if (is_array($tags) && isset($tags['rotate'])
+            && ($tags['rotate'] === '90' || $tags['rotate'] === '270')) {
             $tmp = $mappedData[Exif::WIDTH];
             $mappedData[Exif::WIDTH] = $mappedData[Exif::HEIGHT];
             $mappedData[Exif::HEIGHT] = $tmp;
@@ -237,11 +249,15 @@ class FFprobe extends AbstractMapper
     /**
      * Normalize component
      *
-     * @param string $rational
-     * @return float|false
+     * @param mixed $rational
+     * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(string $rational): float|false
+    protected function normalizeComponent(mixed $rational): float|false
     {
+        $rational = $this->normalizeString($rational);
+        if ($rational === null) {
+            return false;
+        }
         $parts = explode('/', $rational, 2);
         if (count($parts) === 1) {
             return (float) $parts[0];
@@ -315,38 +331,45 @@ class FFprobe extends AbstractMapper
         preg_match(
             '/^(?<lat_sign>\+|-)' .
             '(?<lat_degrees>[0,1]?\d{2})' .
-            '(?<lat_minutes>\d{2}?)?' .
-            '(?<lat_seconds>\d{2}?)?' .
+            '(?<lat_minutes>\d{2})?' .
+            '(?<lat_seconds>\d{2})?' .
             '(?<lat_fraction>\.\d+)?' .
             '(?<lng_sign>\+|-)' .
             '(?<lng_degrees>[0,1]?\d{2})' .
-            '(?<lng_minutes>\d{2}?)?' .
-            '(?<lng_seconds>\d{2}?)?' .
+            '(?<lng_minutes>\d{2})?' .
+            '(?<lng_seconds>\d{2})?' .
             '(?<lng_fraction>\.\d+)?' .
             '(?<alt>[\+\-][0-9]\d*(\.\d+)?)?\/$/',
             $val_ISO6709,
-            $matches
+            $matches,
+            PREG_UNMATCHED_AS_NULL
         );
 
+        // Malformed value: no coordinates can be extracted.
+        if ($matches === []) {
+            return $return;
+        }
+
+        // Optional groups that did not participate in the match are null.
         $return['latitude'] =
             $this->convertDMStoDecimal(
                 $matches['lat_sign'],
                 $matches['lat_degrees'],
-                $matches['lat_minutes'],
-                $matches['lat_seconds'],
-                $matches['lat_fraction']
+                $matches['lat_minutes'] ?? '',
+                $matches['lat_seconds'] ?? '',
+                $matches['lat_fraction'] ?? ''
             );
 
         $return['longitude'] =
             $this->convertDMStoDecimal(
                 $matches['lng_sign'],
                 $matches['lng_degrees'],
-                $matches['lng_minutes'],
-                $matches['lng_seconds'],
-                $matches['lng_fraction']
+                $matches['lng_minutes'] ?? '',
+                $matches['lng_seconds'] ?? '',
+                $matches['lng_fraction'] ?? ''
             );
         if (isset($matches['alt'])) {
-            $return['altitude'] = doubleval($matches['alt']);
+            $return['altitude'] = floatval($matches['alt']);
         }
         return $return;
     }

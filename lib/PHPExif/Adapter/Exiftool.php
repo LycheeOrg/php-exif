@@ -32,6 +32,7 @@ class Exiftool extends AbstractAdapter
      */
     protected string $toolPath = '';
     protected bool $numeric = true;
+    /** @var array<string, string> charset per metadata type, eg. ["exif" => "UTF-8"] */
     protected array $encoding = [];
     protected string $mapperClass = MapperExiftool::class;
 
@@ -162,7 +163,9 @@ class Exiftool extends AbstractAdapter
             $data = false;
             // @codeCoverageIgnoreStart
         }
-        if (!is_array($data)) {
+        // exiftool outputs a list holding one object per file
+        $rawData = is_array($data) ? reset($data) : false;
+        if (!is_array($rawData)) {
             // @codeCoverageIgnoreStart
             throw new PhpExifReaderException(
                 'Could not decode exiftool output'
@@ -176,13 +179,13 @@ class Exiftool extends AbstractAdapter
          */
         $mapper = $this->getMapper();
         $mapper->setNumeric($this->numeric);
-        $mappedData = $mapper->mapRawData(reset($data));
+        $mappedData = $mapper->mapRawData($rawData);
 
         // hydrate a new Exif object
         $exif = new Exif();
         $hydrator = $this->getHydrator();
         $hydrator->hydrate($exif, $mappedData);
-        $exif->setRawData(reset($data));
+        $exif->setRawData($rawData);
 
         return $exif;
     }
@@ -215,7 +218,6 @@ class Exiftool extends AbstractAdapter
         fclose($pipes[0]);
         fclose($pipes[1]);
         fclose($pipes[2]);
-        // @phpstan-ignore-next-line We do not need to care for that.
         proc_close($process);
         return $result;
     }

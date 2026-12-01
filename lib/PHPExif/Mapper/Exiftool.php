@@ -128,6 +128,8 @@ class Exiftool extends AbstractMapper
     /**
      * Maps the ExifTool fields to the fields of
      * the \PHPExif\Exif class
+     *
+     * @var array<string, string>
      */
     protected array $map = array(
         self::APERTURE                 => Exif::APERTURE,
@@ -223,6 +225,8 @@ class Exiftool extends AbstractMapper
 
     /**
      * Tags holding the white balance colour temperature, in priority order
+     *
+     * @var list<string>
      */
     protected array $whiteBalanceTemperatureTags = array(
         self::WHITEBALANCETEMPERATURE_CANON_ASSHOT,
@@ -260,6 +264,7 @@ class Exiftool extends AbstractMapper
     public function mapRawData(array $data): array
     {
         $mappedData = [];
+        $keywords = [];
 
         foreach ($data as $field => $value) {
             if (!array_key_exists($field, $this->map)) {
@@ -273,9 +278,15 @@ class Exiftool extends AbstractMapper
             // manipulate the value if necessary
             switch ($field) {
                 case self::APERTURE:
+                    if (!is_scalar($value)) {
+                        continue 2;
+                    }
                     $value = sprintf('f/%01.1f', $value);
                     break;
                 case self::APPROXIMATEFOCUSDISTANCE:
+                    if (!is_scalar($value)) {
+                        continue 2;
+                    }
                     $value = sprintf('%1$sm', $value);
                     break;
                 case self::DATETIMEORIGINAL:
@@ -285,28 +296,21 @@ class Exiftool extends AbstractMapper
                 case self::DATETIMEORIGINAL_WEBM:
                 case self::DATETIMEORIGINAL_OGG:
                 case self::DATETIMEORIGINAL_WMV:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     // DATETIMEORIGINAL_APPLE contains data on timezone
                     // only set value if DATETIMEORIGINAL_APPLE has not been used
                     if (!isset($mappedData[Exif::CREATION_DATE])
                             && preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 0) {
+                        $timezone = $this->extractTimezone(
+                            $data,
+                            'ExifIFD:OffsetTimeOriginal',
+                            'ExifIFD:OffsetTime'
+                        );
                         try {
-                            if (isset($data['ExifIFD:OffsetTimeOriginal'])) {
-                                try {
-                                    $timezone = new \DateTimeZone($data['ExifIFD:OffsetTimeOriginal']);
-                                } catch (\Exception $e) {
-                                    $timezone = null;
-                                }
-                                $value = new DateTime($value, $timezone);
-                            } elseif (isset($data['ExifIFD:OffsetTime'])) {
-                                try {
-                                    $timezone = new \DateTimeZone($data['ExifIFD:OffsetTime']);
-                                } catch (\Exception $e) {
-                                    $timezone = null;
-                                }
-                                $value = new DateTime($value, $timezone);
-                            } else {
-                                $value = new DateTime($value);
-                            }
+                            $value = new DateTime($value, $timezone);
                         } catch (\Exception $e) {
                             continue 2;
                         }
@@ -316,7 +320,8 @@ class Exiftool extends AbstractMapper
 
                     break;
                 case self::DATETIMEORIGINAL_APPLE:
-                    if (preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
+                    $value = $this->normalizeString($value);
+                    if ($value === null || preg_match('/^0000[-:]00[-:]00.00:00:00/', $value) === 1) {
                         continue 2;
                     }
                     try {
@@ -327,6 +332,14 @@ class Exiftool extends AbstractMapper
 
                     break;
                 case self::EXPOSURETIME:
+                    if (!is_numeric($value)) {
+                        // Without -n, exiftool already prints the exposure time formatted ("1/200")
+                        if (!is_string($value)) {
+                            continue 2;
+                        }
+                        break;
+                    }
+                    $value = (float) $value;
                     // Based on the source code of Exiftool (PrintExposureTime subroutine):
                     // http://cpansearch.perl.org/src/EXIFTOOL/Image-ExifTool-9.90/lib/Image/ExifTool/Exif.pm
                     if ($value < 0.25001 && $value > 0) {
@@ -337,12 +350,20 @@ class Exiftool extends AbstractMapper
                     }
                     break;
                 case self::FOCALLENGTH:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     if (!$this->numeric || strpos($value, ' ') !== false) {
                         $focalLengthParts = explode(' ', $value);
                         $value = reset($focalLengthParts);
                     }
                     break;
                 case self::ISO:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     $value = explode(" ", $value)[0];
                     break;
                 case self::GPSLATITUDE_QUICKTIME:
@@ -356,9 +377,7 @@ class Exiftool extends AbstractMapper
                     if ($value === false) {
                         continue 2;
                     }
-                    $latitudeRef = !array_key_exists('GPS:GPSLatitudeRef', $data)
-                        || $data['GPS:GPSLatitudeRef'] === null || $data['GPS:GPSLatitudeRef'] === '' ?
-                        'N' : $data['GPS:GPSLatitudeRef'][0];
+                    $latitudeRef = $this->extractGPSRef($data, 'GPS:GPSLatitudeRef') ?? 'N';
                     $value *= strtoupper($latitudeRef) === 'S' ? -1 : 1;
                     break;
                 case self::GPSLONGITUDE_QUICKTIME:
@@ -372,15 +391,16 @@ class Exiftool extends AbstractMapper
                     if ($value === false) {
                         continue 2;
                     }
-                    $longitudeRef = !array_key_exists('GPS:GPSLongitudeRef', $data)
-                        || $data['GPS:GPSLongitudeRef'] === null || $data['GPS:GPSLongitudeRef'] === '' ?
-                        'E' : $data['GPS:GPSLongitudeRef'][0];
+                    $longitudeRef = $this->extractGPSRef($data, 'GPS:GPSLongitudeRef') ?? 'E';
                     $value *= strtoupper($longitudeRef) === 'W' ? -1 : 1;
                     break;
                 case self::GPSALTITUDE:
                     $flip = 1;
                     if (array_key_exists('GPS:GPSAltitudeRef', $data)) {
                         $flip = ($data['GPS:GPSAltitudeRef'] === '1') ? -1 : 1;
+                    }
+                    if (!is_scalar($value)) {
+                        continue 2;
                     }
                     $value = $flip * (float) $value;
                     break;
@@ -389,10 +409,17 @@ class Exiftool extends AbstractMapper
                     if (array_key_exists('Composite:GPSAltitudeRef', $data)) {
                         $flip = ($data['Composite:GPSAltitudeRef'] === '1') ? -1 : 1;
                     }
+                    if (!is_scalar($value)) {
+                        continue 2;
+                    }
                     $value = $flip * (float) $value;
                     break;
                 case self::IMAGEHEIGHT_VIDEO:
                 case self::IMAGEWIDTH_VIDEO:
+                    $value = $this->normalizeString($value);
+                    if ($value === null) {
+                        continue 2;
+                    }
                     preg_match("#^(\d+)[^\d]+(\d+)$#", $value, $matches);
                     $value_split = array_slice($matches, 1);
                     $rotate = false;
@@ -429,13 +456,8 @@ class Exiftool extends AbstractMapper
                     // Merge sources of keywords
                 case self::KEYWORDS:
                 case self::SUBJECT:
-                    $xval = is_array($value) ? $value : [$value];
-                    if (!array_key_exists(Exif::KEYWORDS, $mappedData)) {
-                        $mappedData[Exif::KEYWORDS] = $xval;
-                    } else {
-                        $tmp = array_values(array_unique(array_merge($mappedData[Exif::KEYWORDS], $xval)));
-                        $mappedData[Exif::KEYWORDS] = $tmp;
-                    }
+                    $keywords = array_values(array_unique(array_merge($keywords, $this->normalizeKeywords($value))));
+                    $mappedData[Exif::KEYWORDS] = $keywords;
 
                     continue 2;
                 case self::LENS_ID:
@@ -501,9 +523,10 @@ class Exiftool extends AbstractMapper
         }
 
         // add GPS coordinates, if available
-        if ((isset($mappedData[Exif::LATITUDE])) && (isset($mappedData[Exif::LONGITUDE]))) {
-            $mappedData[Exif::GPS] =
-                sprintf('%s,%s', (string) $mappedData[Exif::LATITUDE], (string) $mappedData[Exif::LONGITUDE]);
+        $latitude = $this->normalizeString($mappedData[Exif::LATITUDE] ?? null);
+        $longitude = $this->normalizeString($mappedData[Exif::LONGITUDE] ?? null);
+        if ($latitude !== null && $longitude !== null) {
+            $mappedData[Exif::GPS] = sprintf('%s,%s', $latitude, $longitude);
         }
 
         return $mappedData;
@@ -543,8 +566,10 @@ class Exiftool extends AbstractMapper
      */
     protected function extractGPSCoordinates(mixed $coordinates): float|false
     {
-        if (is_numeric($coordinates) === true || $this->numeric === true) {
+        if (is_numeric($coordinates) || ($this->numeric && is_string($coordinates))) {
             return round(floatval($coordinates), self::ROUNDING_PRECISION);
+        } elseif (!is_string($coordinates)) {
+            return false;
         } else {
             if (preg_match('!^([0-9.]+) deg ([0-9.]+)\' ([0-9.]+)"!', $coordinates, $matches) === 0) {
                 return false;
