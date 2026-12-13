@@ -6,7 +6,6 @@
   
 [![Build Status][build-shield]](https://github.com/LycheeOrg/php-exif/actions/workflows/php.yml)
 [![Coverage Status][coverage-shield]](https://codecov.io/gh/LycheeOrg/php-exif)
-[![Code Climate][climate-shield]](https://codeclimate.com/github/LycheeOrg/php-exif/maintainability)
 
 PHPExif is a library which gives you easy access to the EXIF meta-data of an image or video.
 
@@ -77,4 +76,3 @@ Thank you for your help!
 
 [build-shield]: https://github.com/LycheeOrg/php-exif/actions/workflows/php.yml/badge.svg
 [coverage-shield]: https://codecov.io/gh/LycheeOrg/php-exif/branch/master/graph/badge.svg
-[climate-shield]: https://api.codeclimate.com/v1/badges/f15042d535274f36c5a2/maintainability
