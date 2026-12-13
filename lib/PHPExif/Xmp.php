@@ -3,66 +3,29 @@
 namespace PHPExif;
 
 use DateTime;
-use PHPExif\Xmp\LightroomEdit;
+use PHPExif\Hydrator\CastsFields;
 
 /**
  * XMP metadata of a file: the packet embedded in it and, if the reader was
  * asked to, its sidecar (`photo.jpg.xmp` or `photo.xmp`).
  *
- * Fields that also exist in {@see Exif} use the same keys and types, so the
- * reader can fill the gaps of the EXIF data with them. The XMP-only fields
- * are the rating, the colour label and the hierarchical keywords; the
- * Lightroom (Camera Raw) develop settings are given by
- * {@see getLightroomEdit()}, and every property by {@see getRawData()}.
+ * Fields that also exist in {@see Exif} have the same name and type, so the
+ * reader can fill the gaps of the EXIF data with them ({@see EXIF_FIELDS}).
+ * The XMP-only fields are the rating, the colour label and the hierarchical
+ * keywords; the Lightroom (Camera Raw) develop settings are in
+ * {@see $lightroomEdit}, and every property in {@see $rawData}.
+ *
+ * A field is null when the XMP does not have it.
  *
  * @category    PHPExif
  * @package     Xmp
  *
  * @phpstan-import-type XmpValue from \PHPExif\Xmp\XmpParser
- *
- * Mapped data, keyed by the constants below.
- * @phpstan-type XmpData array{
- *     title?: string,
- *     description?: string,
- *     keywords?: list<string>,
- *     hierarchicalKeywords?: list<string>,
- *     author?: string,
- *     copyright?: string,
- *     rating?: int,
- *     label?: string,
- *     headline?: string,
- *     credit?: string,
- *     source?: string,
- *     jobTitle?: string,
- *     city?: string,
- *     state?: string,
- *     country?: string,
- *     Sublocation?: string,
- *     creationdate?: DateTime,
- *     latitude?: float,
- *     longitude?: float,
- *     altitude?: float,
- *     gps?: string,
- *     make?: string,
- *     camera?: string,
- *     lens?: string,
- *     software?: string,
- *     aperture?: string,
- *     exposure?: string,
- *     iso?: string,
- *     focalLength?: string,
- *     ProjectionType?: string,
- *     UsePanoramaViewer?: bool,
- *     FullPanoWidthPixels?: int,
- *     FullPanoHeightPixels?: int,
- *     CroppedAreaLeftPixels?: int,
- *     CroppedAreaTopPixels?: int,
- *     CroppedAreaImageWidthPixels?: int,
- *     CroppedAreaImageHeightPixels?: int,
- * }
  */
-class Xmp
+final readonly class Xmp
 {
+    use CastsFields;
+
     public const ALTITUDE                     = Exif::ALTITUDE;
     public const APERTURE                     = Exif::APERTURE;
     public const AUTHOR                       = Exif::AUTHOR;
@@ -144,388 +107,185 @@ class Xmp
     ];
 
     /**
-     * The mapped XMP data
+     * Every field: the constants above, which are the names of the properties.
      *
-     * @var XmpData
+     * @var list<string>
      */
-    protected array $data = [];
+    public const FIELDS = [
+        ...self::EXIF_FIELDS,
+        self::HIERARCHICAL_KEYWORDS,
+        self::LABEL,
+        self::RATING,
+    ];
 
     /**
-     * Every XMP property, keyed by qualified name ("dc:title", "crs:Exposure2012")
-     *
-     * @var array<string, XmpValue>
+     * The Lightroom / Camera Raw develop settings (crs namespace), null if the XMP holds none
      */
-    protected array $rawData = [];
+    public ?LightroomEdit $lightroomEdit;
 
     /**
-     * @param XmpData                 $data
+     * Pass the fields as named arguments; {@see fromArray()} takes them as an array.
+     *
+     * @param list<string>|null $keywords
+     * @param list<string>|null $hierarchicalKeywords
      * @param array<string, XmpValue> $rawData
      */
-    public function __construct(array $data = [], array $rawData = [])
-    {
-        $this->data = $data;
-        $this->rawData = $rawData;
+    public function __construct(
+        /** dc:title */
+        public ?string $title = null,
+        /** dc:description */
+        public ?string $description = null,
+        /** dc:subject */
+        public ?array $keywords = null,
+        /** lr:hierarchicalSubject, levels separated by "|": "Places|France|Paris" */
+        public ?array $hierarchicalKeywords = null,
+        /** dc:creator, comma-separated */
+        public ?string $author = null,
+        /** dc:rights */
+        public ?string $copyright = null,
+        /** xmp:Rating: 1 to 5 stars, 0 for unrated, -1 for rejected */
+        public ?int $rating = null,
+        /** xmp:Label, the colour label, e.g. "Red" */
+        public ?string $label = null,
+        /** photoshop:Headline */
+        public ?string $headline = null,
+        /** photoshop:Credit */
+        public ?string $credit = null,
+        /** photoshop:Source */
+        public ?string $source = null,
+        /** photoshop:AuthorsPosition, the job title of the creator */
+        public ?string $jobTitle = null,
+        /** photoshop:City */
+        public ?string $city = null,
+        /** photoshop:State, the state or province */
+        public ?string $state = null,
+        /** photoshop:Country */
+        public ?string $country = null,
+        /** Iptc4xmpCore:Location */
+        public ?string $sublocation = null,
+        /** exif:DateTimeOriginal, else photoshop:DateCreated, else xmp:CreateDate */
+        public ?DateTime $creationDate = null,
+        /** exif:GPSLatitude, in signed decimal degrees */
+        public ?float $latitude = null,
+        /** exif:GPSLongitude, in signed decimal degrees */
+        public ?float $longitude = null,
+        /** exif:GPSAltitude, in meters, negative below sea level */
+        public ?float $altitude = null,
+        /** "latitude,longitude" */
+        public ?string $gps = null,
+        /** tiff:Make */
+        public ?string $make = null,
+        /** tiff:Model */
+        public ?string $camera = null,
+        /** aux:Lens, else exifEX:LensModel */
+        public ?string $lens = null,
+        /** tiff:Software, else xmp:CreatorTool */
+        public ?string $software = null,
+        /** exif:FNumber, e.g. "f/3.5" */
+        public ?string $aperture = null,
+        /** exif:ExposureTime, e.g. "1/2000" */
+        public ?string $exposure = null,
+        /** exif:ISOSpeedRatings, else exifEX:PhotographicSensitivity */
+        public ?string $iso = null,
+        /** exif:FocalLength, in millimeters */
+        public ?string $focalLength = null,
+        /** GPano:ProjectionType, lower-cased */
+        public ?string $projectionType = null,
+        /** GPano:UsePanoramaViewer */
+        public ?bool $usePanoramaViewer = null,
+        /** GPano:FullPanoWidthPixels */
+        public ?int $fullPanoWidthPixels = null,
+        /** GPano:FullPanoHeightPixels */
+        public ?int $fullPanoHeightPixels = null,
+        /** GPano:CroppedAreaLeftPixels, left edge of the image in the full panorama */
+        public ?int $croppedAreaLeftPixels = null,
+        /** GPano:CroppedAreaTopPixels, top edge of the image in the full panorama */
+        public ?int $croppedAreaTopPixels = null,
+        /** GPano:CroppedAreaImageWidthPixels, width of the image in the full panorama */
+        public ?int $croppedAreaImageWidthPixels = null,
+        /** GPano:CroppedAreaImageHeightPixels, height of the image in the full panorama */
+        public ?int $croppedAreaImageHeightPixels = null,
+        /**
+         * Every XMP property, keyed by qualified name ("dc:title").
+         *
+         * A simple value is a string; an rdf:Bag or rdf:Seq a list; a language
+         * alternative an array keyed by language ("x-default"); a structure an
+         * array keyed by qualified field name. See {@see \PHPExif\Xmp\XmpParser}.
+         */
+        public array $rawData = [],
+    ) {
+        $this->lightroomEdit = LightroomEdit::fromXmpProperties($rawData);
     }
 
     /**
-     * Sets every XMP property, keyed by qualified name
+     * Builds the metadata from data keyed by field (the constants of this
+     * class), as {@see \PHPExif\Mapper\Xmp} maps it. Values that are
+     * missing, empty or of another type than their field are left out, and
+     * so are keys that are not fields.
      *
-     * @param array<string, XmpValue> $data
-     * @return Xmp Current instance for chaining
+     * @param array<array-key, mixed> $data
+     * @param array<string, XmpValue> $rawData
      */
-    public function setRawData(array $data): Xmp
+    public static function fromArray(array $data, array $rawData = []): self
     {
-        $this->rawData = $data;
-
-        return $this;
+        return new self(
+            title: self::asString($data, self::TITLE),
+            description: self::asString($data, self::DESCRIPTION),
+            keywords: self::asList($data, self::KEYWORDS),
+            hierarchicalKeywords: self::asList($data, self::HIERARCHICAL_KEYWORDS),
+            author: self::asString($data, self::AUTHOR),
+            copyright: self::asString($data, self::COPYRIGHT),
+            rating: self::asInt($data, self::RATING),
+            label: self::asString($data, self::LABEL),
+            headline: self::asString($data, self::HEADLINE),
+            credit: self::asString($data, self::CREDIT),
+            source: self::asString($data, self::SOURCE),
+            jobTitle: self::asString($data, self::JOB_TITLE),
+            city: self::asString($data, self::CITY),
+            state: self::asString($data, self::STATE),
+            country: self::asString($data, self::COUNTRY),
+            sublocation: self::asString($data, self::SUBLOCATION),
+            creationDate: self::asDate($data, self::CREATION_DATE),
+            latitude: self::asFloat($data, self::LATITUDE),
+            longitude: self::asFloat($data, self::LONGITUDE),
+            altitude: self::asFloat($data, self::ALTITUDE),
+            gps: self::asString($data, self::GPS),
+            make: self::asString($data, self::MAKE),
+            camera: self::asString($data, self::CAMERA),
+            lens: self::asString($data, self::LENS),
+            software: self::asString($data, self::SOFTWARE),
+            aperture: self::asString($data, self::APERTURE),
+            exposure: self::asString($data, self::EXPOSURE),
+            iso: self::asString($data, self::ISO),
+            focalLength: self::asString($data, self::FOCAL_LENGTH),
+            projectionType: self::asString($data, self::PROJECTIONTYPE),
+            usePanoramaViewer: self::asBool($data, self::USEPANORAMAVIEWER),
+            fullPanoWidthPixels: self::asInt($data, self::FULLPANOWIDTHPIXELS),
+            fullPanoHeightPixels: self::asInt($data, self::FULLPANOHEIGHTPIXELS),
+            croppedAreaLeftPixels: self::asInt($data, self::CROPPEDAREALEFTPIXELS),
+            croppedAreaTopPixels: self::asInt($data, self::CROPPEDAREATOPPIXELS),
+            croppedAreaImageWidthPixels: self::asInt($data, self::CROPPEDAREAIMAGEWIDTHPIXELS),
+            croppedAreaImageHeightPixels: self::asInt($data, self::CROPPEDAREAIMAGEHEIGHTPIXELS),
+            rawData: $rawData,
+        );
     }
 
     /**
-     * Returns every XMP property, keyed by qualified name ("dc:title").
+     * Returns the fields that have a value, keyed by field. Neither the raw
+     * data nor the Lightroom edit are included.
      *
-     * A simple value is a string; an rdf:Bag or rdf:Seq a list; a language
-     * alternative an array keyed by language ("x-default"); a structure an
-     * array keyed by qualified field name. See {@see \PHPExif\Xmp\XmpParser}.
-     *
-     * @return array<string, XmpValue>
+     * @return array<string, mixed>
      */
-    public function getRawData(): array
+    public function toArray(): array
     {
-        return $this->rawData;
-    }
+        $fields = [];
+        foreach (self::FIELDS as $field) {
+            $value = $this->{$field};
+            if ($value !== null) {
+                $fields[$field] = $value;
+            }
+        }
 
-    /**
-     * Sets the mapped XMP data
-     *
-     * @param XmpData $data
-     * @return Xmp Current instance for chaining
-     */
-    public function setData(array $data): Xmp
-    {
-        $this->data = $data;
-
-        return $this;
-    }
-
-    /**
-     * Returns the mapped XMP data
-     *
-     * @return XmpData
-     */
-    public function getData(): array
-    {
-        return $this->data;
-    }
-
-    /**
-     * Returns the Lightroom / Camera Raw develop settings (crs namespace)
-     *
-     * @return LightroomEdit|false false if the XMP holds none
-     */
-    public function getLightroomEdit(): LightroomEdit|false
-    {
-        return LightroomEdit::fromXmpProperties($this->rawData) ?? false;
-    }
-
-    /**
-     * Returns the title (dc:title)
-     */
-    public function getTitle(): string|false
-    {
-        return $this->data[self::TITLE] ?? false;
-    }
-
-    /**
-     * Returns the description (dc:description)
-     */
-    public function getDescription(): string|false
-    {
-        return $this->data[self::DESCRIPTION] ?? false;
-    }
-
-    /**
-     * Returns the keywords (dc:subject)
-     *
-     * @return list<string>|false
-     */
-    public function getKeywords(): array|false
-    {
-        return $this->data[self::KEYWORDS] ?? false;
-    }
-
-    /**
-     * Returns the hierarchical keywords (lr:hierarchicalSubject), levels
-     * separated by "|": "Places|France|Paris"
-     *
-     * @return list<string>|false
-     */
-    public function getHierarchicalKeywords(): array|false
-    {
-        return $this->data[self::HIERARCHICAL_KEYWORDS] ?? false;
-    }
-
-    /**
-     * Returns the creators (dc:creator), comma-separated
-     */
-    public function getAuthor(): string|false
-    {
-        return $this->data[self::AUTHOR] ?? false;
-    }
-
-    /**
-     * Returns the copyright notice (dc:rights)
-     */
-    public function getCopyright(): string|false
-    {
-        return $this->data[self::COPYRIGHT] ?? false;
-    }
-
-    /**
-     * Returns the rating (xmp:Rating): 1 to 5 stars, 0 for unrated, -1 for rejected
-     */
-    public function getRating(): int|false
-    {
-        return $this->data[self::RATING] ?? false;
-    }
-
-    /**
-     * Returns the colour label (xmp:Label), e.g. "Red"
-     */
-    public function getLabel(): string|false
-    {
-        return $this->data[self::LABEL] ?? false;
-    }
-
-    /**
-     * Returns the headline (photoshop:Headline)
-     */
-    public function getHeadline(): string|false
-    {
-        return $this->data[self::HEADLINE] ?? false;
-    }
-
-    /**
-     * Returns the credit line (photoshop:Credit)
-     */
-    public function getCredit(): string|false
-    {
-        return $this->data[self::CREDIT] ?? false;
-    }
-
-    /**
-     * Returns the source (photoshop:Source)
-     */
-    public function getSource(): string|false
-    {
-        return $this->data[self::SOURCE] ?? false;
-    }
-
-    /**
-     * Returns the job title of the creator (photoshop:AuthorsPosition)
-     */
-    public function getJobtitle(): string|false
-    {
-        return $this->data[self::JOB_TITLE] ?? false;
-    }
-
-    /**
-     * Returns the city (photoshop:City)
-     */
-    public function getCity(): string|false
-    {
-        return $this->data[self::CITY] ?? false;
-    }
-
-    /**
-     * Returns the state or province (photoshop:State)
-     */
-    public function getState(): string|false
-    {
-        return $this->data[self::STATE] ?? false;
-    }
-
-    /**
-     * Returns the country (photoshop:Country)
-     */
-    public function getCountry(): string|false
-    {
-        return $this->data[self::COUNTRY] ?? false;
-    }
-
-    /**
-     * Returns the sublocation (Iptc4xmpCore:Location)
-     */
-    public function getSublocation(): string|false
-    {
-        return $this->data[self::SUBLOCATION] ?? false;
-    }
-
-    /**
-     * Returns the date the photo was taken: exif:DateTimeOriginal,
-     * else photoshop:DateCreated, else xmp:CreateDate
-     */
-    public function getCreationDate(): DateTime|false
-    {
-        return $this->data[self::CREATION_DATE] ?? false;
-    }
-
-    /**
-     * Returns the latitude in signed decimal degrees (exif:GPSLatitude)
-     */
-    public function getLatitude(): float|false
-    {
-        return $this->data[self::LATITUDE] ?? false;
-    }
-
-    /**
-     * Returns the longitude in signed decimal degrees (exif:GPSLongitude)
-     */
-    public function getLongitude(): float|false
-    {
-        return $this->data[self::LONGITUDE] ?? false;
-    }
-
-    /**
-     * Returns the altitude in meters, negative below sea level (exif:GPSAltitude)
-     */
-    public function getAltitude(): float|false
-    {
-        return $this->data[self::ALTITUDE] ?? false;
-    }
-
-    /**
-     * Returns the GPS coordinates as "latitude,longitude"
-     */
-    public function getGPS(): string|false
-    {
-        return $this->data[self::GPS] ?? false;
-    }
-
-    /**
-     * Returns the camera make (tiff:Make)
-     */
-    public function getMake(): string|false
-    {
-        return $this->data[self::MAKE] ?? false;
-    }
-
-    /**
-     * Returns the camera model (tiff:Model)
-     */
-    public function getCamera(): string|false
-    {
-        return $this->data[self::CAMERA] ?? false;
-    }
-
-    /**
-     * Returns the lens (aux:Lens, else exifEX:LensModel)
-     */
-    public function getLens(): string|false
-    {
-        return $this->data[self::LENS] ?? false;
-    }
-
-    /**
-     * Returns the software (tiff:Software, else xmp:CreatorTool)
-     */
-    public function getSoftware(): string|false
-    {
-        return $this->data[self::SOFTWARE] ?? false;
-    }
-
-    /**
-     * Returns the aperture, e.g. "f/3.5" (exif:FNumber)
-     */
-    public function getAperture(): string|false
-    {
-        return $this->data[self::APERTURE] ?? false;
-    }
-
-    /**
-     * Returns the exposure time, e.g. "1/2000" (exif:ExposureTime)
-     */
-    public function getExposure(): string|false
-    {
-        return $this->data[self::EXPOSURE] ?? false;
-    }
-
-    /**
-     * Returns the ISO speed (exif:ISOSpeedRatings, else exifEX:PhotographicSensitivity)
-     */
-    public function getIso(): string|false
-    {
-        return $this->data[self::ISO] ?? false;
-    }
-
-    /**
-     * Returns the focal length in millimeters (exif:FocalLength)
-     */
-    public function getFocalLength(): string|false
-    {
-        return $this->data[self::FOCAL_LENGTH] ?? false;
-    }
-
-    /**
-     * Returns the panorama projection type, lower-cased (GPano:ProjectionType)
-     */
-    public function getProjectionType(): string|false
-    {
-        return $this->data[self::PROJECTIONTYPE] ?? false;
-    }
-
-    /**
-     * Returns whether the photo should be shown in a panorama viewer (GPano:UsePanoramaViewer)
-     */
-    public function getUsePanoramaViewer(): bool|null
-    {
-        return $this->data[self::USEPANORAMAVIEWER] ?? null;
-    }
-
-    /**
-     * Returns the width of the full panorama in pixels (GPano:FullPanoWidthPixels)
-     */
-    public function getFullPanoWidthPixels(): int|false
-    {
-        return $this->data[self::FULLPANOWIDTHPIXELS] ?? false;
-    }
-
-    /**
-     * Returns the height of the full panorama in pixels (GPano:FullPanoHeightPixels)
-     */
-    public function getFullPanoHeightPixels(): int|false
-    {
-        return $this->data[self::FULLPANOHEIGHTPIXELS] ?? false;
-    }
-
-    /**
-     * Returns the left edge of the image in the full panorama, in pixels (GPano:CroppedAreaLeftPixels)
-     */
-    public function getCroppedAreaLeftPixels(): int|false
-    {
-        return $this->data[self::CROPPEDAREALEFTPIXELS] ?? false;
-    }
-
-    /**
-     * Returns the top edge of the image in the full panorama, in pixels (GPano:CroppedAreaTopPixels)
-     */
-    public function getCroppedAreaTopPixels(): int|false
-    {
-        return $this->data[self::CROPPEDAREATOPPIXELS] ?? false;
-    }
-
-    /**
-     * Returns the width of the image in the full panorama, in pixels (GPano:CroppedAreaImageWidthPixels)
-     */
-    public function getCroppedAreaImageWidthPixels(): int|false
-    {
-        return $this->data[self::CROPPEDAREAIMAGEWIDTHPIXELS] ?? false;
-    }
-
-    /**
-     * Returns the height of the image in the full panorama, in pixels (GPano:CroppedAreaImageHeightPixels)
-     */
-    public function getCroppedAreaImageHeightPixels(): int|false
-    {
-        return $this->data[self::CROPPEDAREAIMAGEHEIGHTPIXELS] ?? false;
+        return $fields;
     }
 }

@@ -11,7 +11,6 @@ use Psr\Log\LoggerInterface;
  * packet embedded in the file and, if asked, its sidecar.
  *
  * @phpstan-import-type XmpValue from XmpParser
- * @phpstan-import-type XmpData from Xmp
  */
 final class XmpReader
 {
@@ -50,9 +49,6 @@ final class XmpReader
             return null;
         }
 
-        /** @var XmpData $data */
-        $data = (new XmpMapper())->mapRawData($properties);
-
-        return new Xmp($data, $properties);
+        return Xmp::fromArray((new XmpMapper())->mapRawData($properties), $properties);
     }
 }

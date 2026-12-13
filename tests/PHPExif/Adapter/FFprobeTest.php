@@ -58,14 +58,14 @@ class FFprobeTest extends \PHPUnit\Framework\TestCase
         $file = PHPEXIF_TEST_ROOT . '/files/IMG_3824.MOV';
         $result = $this->adapter->getExifFromFile($file);
         $this->assertInstanceOf(Exif::class, $result);
-        $this->assertIsArray($result->getRawData());
-        $this->assertNotEmpty($result->getRawData());
+        $this->assertIsArray($result->rawData);
+        $this->assertNotEmpty($result->rawData);
 
         $file = PHPEXIF_TEST_ROOT . '/files/IMG_3825.MOV';
         $result = $this->adapter->getExifFromFile($file);
         $this->assertInstanceOf(Exif::class, $result);
-        $this->assertIsArray($result->getRawData());
-        $this->assertNotEmpty($result->getRawData());
+        $this->assertIsArray($result->rawData);
+        $this->assertNotEmpty($result->rawData);
     }
 
     #[Group('ffprobe')]

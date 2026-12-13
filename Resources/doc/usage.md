@@ -18,7 +18,40 @@ $reader = \PHPExif\Reader\Reader::factory(\PHPExif\Enum\ReaderType::NATIVE);
 
 $exif = $reader->read('/path/to/file');
 
-echo 'Title: ' . $exif->getTitle() . PHP_EOL;
+echo 'Title: ' . ($exif->title ?? 'untitled') . PHP_EOL;
+```
+
+### The metadata
+
+`read()` returns a `\PHPExif\Exif` object: a read-only object whose public
+properties hold the metadata. A property is `null` when the file does not
+have it:
+
+```php
+<?php
+$exif->title;           // "Morning Glory Pool"
+$exif->camera;          // "NIKON D90"
+$exif->creationDate;    // DateTime
+$exif->keywords;        // ["Yellowstone", "USA"]
+$exif->latitude;        // 44.5251
+$exif->exposure;        // "1/320"
+$exif->exposureSeconds(); // 0.003125
+$exif->rawData;         // the data as the adapter read it
+$exif->toArray();       // the fields that have a value: ["title" => "Morning Glory Pool", …]
+```
+
+The object cannot be changed. `with()` returns a copy with some fields
+changed (`null` removes a value), and `Exif::fromArray()` builds one from an
+array keyed by field. The `Exif` constants are the names of the fields:
+
+```php
+<?php
+use PHPExif\Exif;
+
+$exif = $exif->with([Exif::TITLE => 'Sunrise', Exif::KEYWORDS => null]);
+
+// e.g. complete the metadata of a video with that of its sidecar
+$exif = $exif->with(array_diff_key($sidecar->toArray(), $exif->toArray()));
 ```
 
 ### Using custom options
@@ -34,7 +67,7 @@ $reader = new \PHPExif\Reader\Reader($adapter);
 
 $exif = $reader->read('/path/to/file');
 
-echo 'Title: ' . $exif->getTitle() . PHP_EOL;
+echo 'Title: ' . ($exif->title ?? 'untitled') . PHP_EOL;
 ```
 
 ### Logging
@@ -83,14 +116,14 @@ $videoLength = \PHPExif\MotionPhoto\MotionPhotoLocator::locate('/path/to/file.jp
 
 A Google Motion Photo is a JPEG with a short video appended to it. The reader
 reports the length of that video, in bytes counted from the end of the file,
-as `MicroVideoOffset`, whatever the adapter:
+as `microVideoOffset`, whatever the adapter:
 
 ```php
 <?php
 $reader = \PHPExif\Reader\Reader::factory(\PHPExif\Enum\ReaderType::NATIVE);
 $exif = $reader->read('/path/to/PXL_20261015_222940892.MP.jpg');
 
-$videoLength = $exif->getMicroVideoOffset(); // false if the file has no video
+$videoLength = $exif->microVideoOffset; // null if the file has no video
 ```
 
 Both formats are supported: the legacy `GCamera:MicroVideoOffset` (Android 10
@@ -116,12 +149,12 @@ It is available as a `\PHPExif\Xmp` object:
 $reader = \PHPExif\Reader\Reader::factory(\PHPExif\Enum\ReaderType::NATIVE);
 $exif = $reader->read('/path/to/file.jpg');
 
-$xmp = $exif->getXmp(); // false if the file has no XMP
-if ($xmp !== false) {
-    $rating = $xmp->getRating();                // 1 to 5 stars, 0 unrated, -1 rejected
-    $label = $xmp->getLabel();                  // colour label, e.g. "Red"
-    $tags = $xmp->getHierarchicalKeywords();    // ["Places|France|Paris", …]
-    $properties = $xmp->getRawData();           // every property: ["dc:title" => ["x-default" => "…"], …]
+$xmp = $exif->xmp; // null if the file has no XMP
+if ($xmp !== null) {
+    $rating = $xmp->rating;                     // 1 to 5 stars, 0 unrated, -1 rejected
+    $label = $xmp->label;                       // colour label, e.g. "Red"
+    $tags = $xmp->hierarchicalKeywords;         // ["Places|France|Paris", …]
+    $properties = $xmp->rawData;                // every property: ["dc:title" => ["x-default" => "…"], …]
 }
 ```
 
@@ -151,7 +184,7 @@ $xmp = \PHPExif\Xmp\XmpReader::fromString(file_get_contents('/path/to/file.xmp')
 Reading XMP requires the `xml` extension; without it, no XMP is read.
 
 Reading XMP never makes reading the EXIF data fail: if the XMP of a file is
-corrupt, too large, or cannot be read, `getXmp()` returns false and the EXIF
+corrupt, too large, or cannot be read, `$exif->xmp` is null and the EXIF
 data is returned as the adapter read it. A file that cannot be read is
 [logged](#logging) as a warning. Packets of more than 100,000 XML
 elements and attributes are ignored, so a crafted file cannot exhaust the
@@ -161,25 +194,38 @@ memory of the process.
 
 The Lightroom / Camera Raw develop settings (`crs` namespace) of a photo
 exported with its metadata, or of a raw file with its sidecar, are given by
-`\PHPExif\Xmp\LightroomEdit`:
+`\PHPExif\LightroomEdit`:
 
 ```php
 <?php
-$xmp = $exif->getXmp();
-$edit = $xmp === false ? false : $xmp->getLightroomEdit(); // false if there is no edit
+$edit = $exif->xmp?->lightroomEdit; // null if there is no edit
 
-$edit->getProcessVersion();     // "15.4"
-$edit->getExposure();           // 0.47
-$edit->getContrast();           // 51
-$edit->getToneCurve();          // [[0, 27], [46, 41], …, [255, 253]]
-$edit->getHsl();                // ["red" => ["hue" => 10, "saturation" => -21, "luminance" => 0], …]
-$edit->getColorGrading();       // ["shadowHue" => 194, "shadowSaturation" => 11, …]
-$edit->getCrop();               // ["top" => 0.0, "left" => 0.0, "bottom" => 0.85, "right" => 0.85, "angle" => 0.0]
-$edit->hasLocalAdjustments();   // masks, brushes, gradients, spot removal
+$edit->processVersion;          // "15.4"
+$edit->exposure;                // 0.47
+$edit->contrast;                // 51
+$edit->toneCurves->master;      // [ToneCurvePoint(input: 0, output: 27), …, ToneCurvePoint(input: 255, output: 253)]
+$edit->hsl->red->saturation;    // -21
+$edit->colorGrading->shadowHue; // 194
+$edit->crop->bottom;            // 0.85 (top, left, bottom, right and angle)
 
-$edit->getSettings();           // every setting, typed: ["Exposure2012" => 0.47, "HasCrop" => true, …]
-$edit->getRawSettings();        // every setting, as written: ["Exposure2012" => "+0.47", …]
+$local = $edit->localAdjustments; // masks, brushes, gradients, spot removal; null if none
+$local->maskGroups[0]->name;    // "Darken Background"
+$local->maskGroups[0]->exposure; // -0.125
+$local->maskGroups[0]->masks[0]->type; // "Mask/Image", an AI mask
+$local->spots;                  // [Spot(type: "heal", …), …]
+
+$edit->settings;                // every setting, typed: ["Exposure2012" => 0.47, "HasCrop" => true, …]
+$edit->rawSettings;             // every setting, as written: ["Exposure2012" => "+0.47", …]
 ```
+
+Groups of settings, like the crop, the HSL adjustments, the tone curves or
+the local adjustments, are objects of the `\PHPExif\LightroomEdit` namespace
+(`Crop`, `Hsl`, `ToneCurves`, `LocalAdjustments`…). Such an object is null when
+the photo has none of its settings, and one of its properties is null when the
+photo lacks that setting. The local adjustments are listed by tool: masks of
+the masking panel (Lightroom 11 and later), brushes, linear and radial
+gradients, and spots; the shape of their masks (brush dabs, gradient
+positions…) is left in `$edit->settings`.
 
 The edit can be saved as a develop preset to import into Lightroom or
 Camera Raw. AI masks (subject, sky, background, people…) are kept, like in
@@ -192,3 +238,34 @@ guides, the exact lens profile, an "As Shot" white balance:
 <?php
 file_put_contents('/path/to/My look.xmp', $edit->toPreset('My look', 'My presets'));
 ```
+
+## Upgrading from 1.x ##
+
+Version 2 replaces the getters and setters of `Exif`, `Xmp` and
+`LightroomEdit` with read-only public properties.
+
+* `$exif->getTitle()` becomes `$exif->title`, and so on for every getter.
+  A missing value is `null`, no longer `false`:
+  `$exif->getTitle() !== false ? $exif->getTitle() : null` is now `$exif->title`.
+* Renamed: `getGPS()` → `gps`, `getJobtitle()` → `jobTitle`,
+  `getExposureMilliseconds()` (which returned seconds) → `exposureSeconds()`,
+  `getXmp()` → `xmp`, `getLightroomEdit()` → `lightroomEdit`,
+  `isMonochrome()` → `isMonochrome`, `hasLocalAdjustments()` → `hasLocalAdjustments`,
+  `getSettings()` → `settings`, `getRawSettings()` → `rawSettings`, and
+  `getToneCurve($channel)` → `toneCurves[$channel]`.
+* `getData()` becomes `toArray()`, and `getRawData()` becomes `rawData`.
+  `setData()`, `setRawData()` and the setters are replaced by `with()`,
+  `withXmp()` and `Exif::fromArray()`.
+* The keys of `toArray()` (the values of the constants) are the names of the
+  properties, in camelCase: `MimeType` → `mimeType`, `creationdate` →
+  `creationDate`, `ColorSpace` → `colorSpace`, `FileSize` → `fileSize`,
+  `FileName` → `fileName`, `Orientation` → `orientation`, `Sublocation` →
+  `sublocation`, `MicroVideoOffset` → `microVideoOffset`, and the GPano
+  fields (`ProjectionType` → `projectionType`…). Code that uses the constants
+  (`Exif::MIMETYPE`) is not affected, except `Exif::FOCAL_DISTANCE`: it held
+  the focus distance (the distance to the subject, `getFocusDistance()`), not
+  anything related to the focal length, and is renamed `Exif::FOCUS_DISTANCE`
+  (`focusDistance`). The focal length is still `Exif::FOCAL_LENGTH` (`focalLength`).
+* `Exif`, `Xmp` and `LightroomEdit` are final.
+* The focus distance, read by the native and exiftool adapters, was never set
+  in 1.x (`getFocusDistance()` always returned false); it now is.

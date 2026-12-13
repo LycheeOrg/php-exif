@@ -145,7 +145,7 @@ final class Exiftool extends AbstractMapper
         self::FILESIZE                 => Exif::FILESIZE,
         self::FILENAME                 => Exif::FILENAME,
         self::FOCALLENGTH              => Exif::FOCAL_LENGTH,
-        self::APPROXIMATEFOCUSDISTANCE => Exif::FOCAL_DISTANCE,
+        self::APPROXIMATEFOCUSDISTANCE => Exif::FOCUS_DISTANCE,
         self::HEADLINE                 => Exif::HEADLINE,
         self::IMAGEHEIGHT              => Exif::HEIGHT,
         self::XRESOLUTION              => Exif::HORIZONTAL_RESOLUTION,

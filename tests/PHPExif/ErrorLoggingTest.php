@@ -98,55 +98,53 @@ class ErrorLoggingTest extends TestCase
         $this->assertSame($this->logger, (new Native(['logger' => $this->logger]))->getLogger());
     }
 
-    #[Group('logger')]
-    public function testFailingXmpIsLogged(): void
-    {
-        $exif = new class ([Exif::CAMERA => 'From EXIF']) extends Exif {
-            public function setCountry(string $value): Exif
-            {
-                throw new RuntimeException('broken');
-            }
-        };
-        $file = self::FILES . 'xmp/sample.png';
-
-        $result = (new Reader($this->adapterReturning($exif), false, $this->logger))->read($file);
-
-        $this->assertSame([Exif::CAMERA => 'From EXIF'], $result->getData());
-        $this->assertSame([LogLevel::WARNING], $this->logger->levels());
-        $record = $this->logger->records[0];
-        $this->assertSame('PHPExif: could not read the XMP of ' . $file . ': broken', $record['message']);
-        $this->assertInstanceOf(RuntimeException::class, $record['context']['exception']);
-        $this->assertSame($file, $record['context']['file']);
-    }
-
+    /**
+     * A step of the reader fails when an error escapes the motion photo or
+     * XMP reader: here, the logger they report the unreadable file to throws.
+     */
     #[Group('logger')]
     public function testFailingMotionPhotoIsLogged(): void
     {
-        $exif = new class () extends Exif {
-            public function setMicroVideoOffset(string $value): Exif
-            {
-                throw new RuntimeException('broken');
-            }
-        };
-        $file = self::FILES . 'motion_photo_v1.jpg';
+        $logger = new ErrorLoggingTestFailingLogger(failingCall: 1);
 
-        (new Reader($this->adapterReturning($exif), false, $this->logger))->read($file);
+        $exif = (new Reader($this->adapterReturning(new Exif(camera: 'From EXIF')), false, $logger))->read(self::BROKEN);
 
-        $this->assertSame([LogLevel::WARNING], $this->logger->levels());
-        $this->assertSame(
-            'PHPExif: could not read the motion photo of ' . $file . ': broken',
-            $this->logger->records[0]['message']
-        );
+        $this->assertSame([Exif::CAMERA => 'From EXIF'], $exif->toArray());
+        $this->assertSame([
+            'PHPExif: could not read the motion photo of ' . self::BROKEN . ': broken',
+            'PHPExif: could not read the XMP embedded in ' . self::BROKEN . ': disk failure',
+        ], array_column($logger->records, 'message'));
+        $this->assertSame([LogLevel::WARNING, LogLevel::WARNING], array_column($logger->records, 'level'));
+        $this->assertInstanceOf(RuntimeException::class, $logger->records[0]['context']['exception']);
+        $this->assertSame(self::BROKEN, $logger->records[0]['context']['file']);
+    }
+
+    #[Group('logger')]
+    public function testFailingXmpIsLogged(): void
+    {
+        $logger = new ErrorLoggingTestFailingLogger(failingCall: 2);
+
+        $exif = (new Reader($this->adapterReturning(new Exif(camera: 'From EXIF')), false, $logger))->read(self::BROKEN);
+
+        $this->assertSame([Exif::CAMERA => 'From EXIF'], $exif->toArray());
+        $this->assertNull($exif->xmp);
+        $this->assertSame([
+            'PHPExif: could not look for the video of the motion photo ' . self::BROKEN . ': disk failure',
+            'PHPExif: could not read the XMP of ' . self::BROKEN . ': broken',
+        ], array_column($logger->records, 'message'));
+        $this->assertSame([LogLevel::WARNING, LogLevel::WARNING], array_column($logger->records, 'level'));
+        $this->assertInstanceOf(RuntimeException::class, $logger->records[1]['context']['exception']);
+        $this->assertSame(self::BROKEN, $logger->records[1]['context']['file']);
     }
 
     #[Group('logger')]
     public function testUnreadableFileIsLoggedAndTheExifDataKept(): void
     {
-        $adapter = $this->adapterReturning(new Exif([Exif::CAMERA => 'From EXIF']));
+        $adapter = $this->adapterReturning(new Exif(camera: 'From EXIF'));
 
         $exif = (new Reader($adapter, true, $this->logger))->read(self::BROKEN);
 
-        $this->assertSame('From EXIF', $exif->getCamera());
+        $this->assertSame('From EXIF', $exif->camera);
         $this->assertSame([LogLevel::WARNING, LogLevel::WARNING, LogLevel::WARNING], $this->logger->levels());
         $this->assertSame([
             'PHPExif: could not look for the video of the motion photo ' . self::BROKEN . ': disk failure',
@@ -359,6 +357,31 @@ final class ErrorLoggingTestLogger extends AbstractLogger
     public function levels(): array
     {
         return array_column($this->records, 'level');
+    }
+}
+
+/**
+ * Keeps what is logged, but throws instead of logging its given call
+ */
+final class ErrorLoggingTestFailingLogger extends AbstractLogger
+{
+    /**
+     * @var list<array{level: string, message: string, context: array<string, mixed>}>
+     */
+    public array $records = [];
+
+    private int $calls = 0;
+
+    public function __construct(private readonly int $failingCall)
+    {
+    }
+
+    public function log($level, string|\Stringable $message, array $context = []): void
+    {
+        if (++$this->calls === $this->failingCall) {
+            throw new RuntimeException('broken');
+        }
+        $this->records[] = ['level' => (string) $level, 'message' => (string) $message, 'context' => $context];
     }
 }
 

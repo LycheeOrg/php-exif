@@ -16,7 +16,7 @@ namespace PHPExif\Contracts;
 interface HydratorInterface
 {
     /**
-     * Hydrates given array of data into the given Exif object
+     * Hydrates given array of data into the given object
      *
      * @param object $object
      */

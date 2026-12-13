@@ -40,7 +40,7 @@ class ReaderMotionPhotoTest extends TestCase
     {
         $exif = (new Reader($adapter))->read(PHPEXIF_TEST_ROOT . '/files/motion_photo_v1.jpg');
 
-        $this->assertSame(self::VIDEO_LENGTH, $exif->getMicroVideoOffset());
+        $this->assertSame(self::VIDEO_LENGTH, $exif->microVideoOffset);
     }
 
     #[Group('motionphoto')]
@@ -49,7 +49,7 @@ class ReaderMotionPhotoTest extends TestCase
     {
         $exif = (new Reader($adapter))->read(PHPEXIF_TEST_ROOT . '/files/motion_photo_ultrahdr.jpg');
 
-        $this->assertSame(self::VIDEO_LENGTH, $exif->getMicroVideoOffset());
+        $this->assertSame(self::VIDEO_LENGTH, $exif->microVideoOffset);
     }
 
     #[Group('motionphoto')]
@@ -58,18 +58,18 @@ class ReaderMotionPhotoTest extends TestCase
     {
         $exif = (new Reader($adapter))->read(PHPEXIF_TEST_ROOT . '/files/mongolia.jpeg');
 
-        $this->assertFalse($exif->getMicroVideoOffset());
+        $this->assertNull($exif->microVideoOffset);
     }
 
     #[Group('motionphoto')]
     public function testAdapterValueIsKept(): void
     {
         $adapter = $this->createStub(AdapterInterface::class);
-        $adapter->method('getExifFromFile')->willReturn((new Exif())->setMicroVideoOffset('123'));
+        $adapter->method('getExifFromFile')->willReturn(new Exif(microVideoOffset: '123'));
 
         $exif = (new Reader($adapter))->read(PHPEXIF_TEST_ROOT . '/files/motion_photo_v1.jpg');
 
-        $this->assertSame('123', $exif->getMicroVideoOffset());
+        $this->assertSame('123', $exif->microVideoOffset);
     }
 
     #[Group('motionphoto')]
@@ -80,6 +80,6 @@ class ReaderMotionPhotoTest extends TestCase
 
         $exif = (new Reader($adapter))->read(PHPEXIF_TEST_ROOT . '/files/IMG_3824.MOV');
 
-        $this->assertFalse($exif->getMicroVideoOffset());
+        $this->assertNull($exif->microVideoOffset);
     }
 }

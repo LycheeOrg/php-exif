@@ -157,12 +157,6 @@ final class FFprobe extends AbstractAdapter
         $mapper = $this->getMapper();
         $mappedData = $mapper->mapRawData($data);
 
-        // hydrate a new Exif object
-        $exif = new Exif();
-        $hydrator = $this->getHydrator();
-        $hydrator->hydrate($exif, $mappedData);
-        $exif->setRawData($data);
-
-        return $exif;
+        return Exif::fromArray($mappedData, $data);
     }
 }

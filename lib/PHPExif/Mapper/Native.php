@@ -94,7 +94,7 @@ final class Native extends AbstractMapper
      */
     private array $map = [
         self::APERTUREFNUMBER  => Exif::APERTURE,
-        self::FOCUSDISTANCE    => Exif::FOCAL_DISTANCE,
+        self::FOCUSDISTANCE    => Exif::FOCUS_DISTANCE,
         self::HEIGHT           => Exif::HEIGHT,
         self::WIDTH            => Exif::WIDTH,
         self::CAPTION          => Exif::CAPTION,
