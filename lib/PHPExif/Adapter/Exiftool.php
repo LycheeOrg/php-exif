@@ -14,6 +14,7 @@ use function Safe\exec;
 use function Safe\json_decode;
 use function Safe\stream_get_contents;
 use function Safe\fclose;
+use function Safe\rewind;
 
 /**
  * PHP Exif Exiftool Reader Adapter
@@ -108,8 +109,11 @@ class Exiftool extends AbstractAdapter
                 // Do not use "which": not available on sh
                 $path = exec('command -v ' . self::TOOL_NAME);
                 $this->setToolPath($path);
-            } catch (ExecException) {
-                // Do nothing
+            } catch (ExecException $e) {
+                $this->getLogger()->warning(
+                    sprintf('PHPExif: could not find the %s binary: %s', self::TOOL_NAME, $e->getMessage()),
+                    ['exception' => $e],
+                );
             }
         }
 
@@ -187,31 +191,73 @@ class Exiftool extends AbstractAdapter
     /**
      * Returns the output from given cli command
      *
+     * Should the command fail, or write to its standard error, its exit code
+     * and error output are logged as a warning.
+     *
      * @return string|false
      * @throws PhpExifReaderException If the command can't be executed
      */
     protected function getCliOutput(string $command): string|false
     {
+        // The error output goes to a temporary file rather than a pipe: a pipe
+        // left unread while the output is read would block exiftool once full.
+        // Without a temporary file, the error output is discarded, as it used to be.
+        // @phpstan-ignore theCodingMachineSafe.function
+        $stderr = \tmpfile();
         $descriptorspec = [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
-            2 => ['pipe', 'a']
+            2 => $stderr === false ? ['pipe', 'a'] : $stderr,
         ];
 
         // @phpstan-ignore-next-line This is properly handle below, no need for the Safe version.
         $process = proc_open($command, $descriptorspec, $pipes);
 
         if (!is_resource($process)) {
+            if ($stderr !== false) {
+                fclose($stderr);
+            }
             throw new PhpExifReaderException(
                 'Could not open a resource to the exiftool binary'
             );
         }
 
         $result = stream_get_contents($pipes[1]);
-        fclose($pipes[0]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($process);
+        foreach ($pipes as $pipe) {
+            fclose($pipe);
+        }
+        $exitCode = proc_close($process);
+        $this->logErrors($command, $exitCode, $stderr);
+
         return $result;
+    }
+
+    /**
+     * Logs the exit code and error output of a command that failed or wrote
+     * to its standard error
+     *
+     * @param resource|false $stderr the file holding the error output, false if it was discarded
+     */
+    private function logErrors(string $command, int $exitCode, $stderr): void
+    {
+        $errors = '';
+        if ($stderr !== false) {
+            rewind($stderr);
+            $errors = trim(stream_get_contents($stderr));
+            fclose($stderr);
+        }
+
+        if ($exitCode === 0 && $errors === '') {
+            return;
+        }
+
+        $this->getLogger()->warning(
+            sprintf(
+                'PHPExif: exiftool exited with code %d: %s',
+                $exitCode,
+                $errors === '' ? 'no error output' : $errors
+            ),
+            ['command' => $command, 'exit_code' => $exitCode, 'stderr' => $errors],
+        );
     }
 }

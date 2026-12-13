@@ -2,6 +2,8 @@
 
 namespace PHPExif\MotionPhoto;
 
+use Psr\Log\LoggerInterface;
+
 use function Safe\fclose;
 use function Safe\filesize;
 use function Safe\fopen;
@@ -27,11 +29,12 @@ final class MotionPhotoLocator
 {
     /**
      * @param string $path path of the file
+     * @param LoggerInterface|null $logger receives the error, should the file fail to be read
      *
      * @return int length of the video in bytes, counted from the end of the
      *             file; `0` if there is none or the file cannot be read
      */
-    public static function locate(string $path): int
+    public static function locate(string $path, ?LoggerInterface $logger = null): int
     {
         if (!is_file($path) || !is_readable($path)) {
             return 0;
@@ -43,7 +46,12 @@ final class MotionPhotoLocator
             $stream = fopen($path, 'rb');
 
             return self::locateInStream($stream, filesize($path));
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $logger?->warning(
+                sprintf('PHPExif: could not look for the video of the motion photo %s: %s', $path, $e->getMessage()),
+                ['exception' => $e, 'file' => $path],
+            );
+
             return 0;
         } finally {
             if (is_resource($stream)) {

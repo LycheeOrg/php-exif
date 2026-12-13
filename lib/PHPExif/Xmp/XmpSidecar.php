@@ -3,6 +3,7 @@
 namespace PHPExif\Xmp;
 
 use PHPExif\Xmp\Container\BinaryFile;
+use Psr\Log\LoggerInterface;
 
 use function Safe\file_get_contents;
 use function Safe\filesize;
@@ -51,9 +52,10 @@ final class XmpSidecar
 
     /**
      * @param string $path path of the file
+     * @param LoggerInterface|null $logger receives the error, should the sidecar fail to be read
      * @return array<string, XmpValue> the XMP properties of its sidecar; empty if it has none
      */
-    public static function read(string $path): array
+    public static function read(string $path, ?LoggerInterface $logger = null): array
     {
         $sidecar = self::find($path);
         if ($sidecar === null) {
@@ -68,7 +70,12 @@ final class XmpSidecar
             $xml = file_get_contents($sidecar, false, null, 0, BinaryFile::MAX_READ + 1);
 
             return strlen($xml) > BinaryFile::MAX_READ ? [] : XmpParser::parse($xml);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $logger?->warning(
+                sprintf('PHPExif: could not read the XMP sidecar %s: %s', $sidecar, $e->getMessage()),
+                ['exception' => $e, 'file' => $sidecar],
+            );
+
             return [];
         }
     }

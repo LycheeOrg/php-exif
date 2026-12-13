@@ -183,17 +183,35 @@ class Native extends AbstractAdapter
         // exif_read_data raises E_WARNING/E_NOTICE errors for unsupported
         // tags, which could result in exceptions being thrown, even though
         // the function would otherwise succeed to return valid tags.
-        // We explicitly disable this undesirable behavior.
-        // @phpstan-ignore-next-line
-        $data = @exif_read_data(
-            $file,
-            $sections,
-            $this->getSectionsAsArrays(),
-            $this->getIncludeThumbnail()
-        );
+        // We explicitly disable this undesirable behavior, but keep the
+        // messages: they tell why the data could not be read, if it could not.
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            $data = exif_read_data(
+                $file,
+                $sections,
+                $this->getSectionsAsArrays(),
+                $this->getIncludeThumbnail()
+            );
+        } finally {
+            restore_error_handler();
+        }
 
         // exif_read_data failed to read exif data (i.e. not a jpg/tiff)
         if (false === $data) {
+            $this->getLogger()->debug(
+                sprintf(
+                    'PHPExif: exif_read_data could not read %s: %s',
+                    $file,
+                    $warnings === [] ? 'no reason given' : implode('; ', $warnings)
+                ),
+                ['file' => $file],
+            );
             $data = [];
             $data['FileSize'] = filesize($file);
             $data['FileName'] = basename($file);
@@ -208,8 +226,11 @@ class Native extends AbstractAdapter
                 $img_size = getimagesize($file);
                 $data['width'] = $img_size[0];
                 $data['height'] = $img_size[1];
-            } catch (ImageException) {
-                // Fail silently
+            } catch (ImageException $e) {
+                $this->getLogger()->debug(
+                    sprintf('PHPExif: could not read the size of %s: %s', $file, $e->getMessage()),
+                    ['exception' => $e, 'file' => $file],
+                );
             }
         }
 
@@ -243,7 +264,12 @@ class Native extends AbstractAdapter
         if (isset($info['APP13']) && is_string($info['APP13'])) {
             try {
                 $iptc = iptcparse($info['APP13']);
-            } catch (ImageException) {
+            } catch (ImageException $e) {
+                $this->getLogger()->debug(
+                    sprintf('PHPExif: the IPTC data of %s could not be parsed: %s', $file, $e->getMessage()),
+                    ['exception' => $e, 'file' => $file],
+                );
+
                 return $arrData;
             }
 

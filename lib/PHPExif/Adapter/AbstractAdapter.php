@@ -7,6 +7,9 @@ use PHPExif\Contracts\AdapterInterface;
 use PHPExif\Contracts\HydratorInterface;
 use PHPExif\Contracts\MapperInterface;
 use PHPExif\Hydrator\Mutator;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * PHP Exif Reader Adapter Abstract
@@ -16,12 +19,13 @@ use PHPExif\Hydrator\Mutator;
  * @category    PHPExif
  * @package     Reader
  */
-abstract class AbstractAdapter implements AdapterInterface
+abstract class AbstractAdapter implements AdapterInterface, LoggerAwareInterface
 {
     /** @var class-string<HydratorInterface> $hydratorClass */
     protected string $hydratorClass = Mutator::class;
     protected ?MapperInterface $mapper = null;
     protected ?HydratorInterface $hydrator = null;
+    protected ?LoggerInterface $logger = null;
     /** @var class-string<MapperInterface> $mapperClass */
     protected string $mapperClass;
 
@@ -87,6 +91,22 @@ abstract class AbstractAdapter implements AdapterInterface
         }
 
         return $this->hydrator;
+    }
+
+    /**
+     * Mutator for the logger, which receives the errors the adapter recovers from
+     */
+    public function setLogger(LoggerInterface $logger): void
+    {
+        $this->logger = $logger;
+    }
+
+    /**
+     * Accessor for the logger; a logger that discards everything if none was set
+     */
+    public function getLogger(): LoggerInterface
+    {
+        return $this->logger ??= new NullLogger();
     }
 
     /**

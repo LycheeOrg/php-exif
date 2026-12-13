@@ -91,8 +91,11 @@ class FFprobe extends AbstractAdapter
                 // Do not use "which": not available on sh
                 $path = exec('command -v ' . self::TOOL_NAME);
                 $this->setToolPath($path);
-            } catch (ExecException) {
-                // Do nothing
+            } catch (ExecException $e) {
+                $this->getLogger()->warning(
+                    sprintf('PHPExif: could not find the %s binary: %s', self::TOOL_NAME, $e->getMessage()),
+                    ['exception' => $e],
+                );
             }
         }
 
@@ -126,9 +129,10 @@ class FFprobe extends AbstractAdapter
             throw new PhpExifReaderException('Could not read the video');
         }
 
+        // php-ffmpeg logs the ffprobe commands it runs, and their errors, to the same logger.
         $ffprobe = FFMpeg\FFProbe::create([
                  'ffprobe.binaries' => $this->getToolPath(),
-             ]);
+             ], $this->getLogger());
 
 
         $video = $ffprobe->streams($file)->videos()->first();

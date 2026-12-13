@@ -9,6 +9,7 @@ use PHPExif\Xmp\Container\JpegExtendedXmp;
 use PHPExif\Xmp\Container\Png;
 use PHPExif\Xmp\Container\Tiff;
 use PHPExif\Xmp\Container\Webp;
+use Psr\Log\LoggerInterface;
 
 use function Safe\fclose;
 use function Safe\filesize;
@@ -32,9 +33,10 @@ final class EmbeddedXmp
 
     /**
      * @param string $path path of the file
+     * @param LoggerInterface|null $logger receives the error, should the file fail to be read
      * @return array<string, XmpValue> the XMP properties; empty if there is no XMP or it cannot be read
      */
-    public static function read(string $path): array
+    public static function read(string $path, ?LoggerInterface $logger = null): array
     {
         if (!is_file($path) || !is_readable($path)) {
             return [];
@@ -46,7 +48,12 @@ final class EmbeddedXmp
             $stream = fopen($path, 'rb');
 
             return self::fromStream($stream, filesize($path));
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $logger?->warning(
+                sprintf('PHPExif: could not read the XMP embedded in %s: %s', $path, $e->getMessage()),
+                ['exception' => $e, 'file' => $path],
+            );
+
             return [];
         } finally {
             if (is_resource($stream)) {

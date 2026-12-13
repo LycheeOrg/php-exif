@@ -14,6 +14,9 @@ use PHPExif\Hydrator\Mutator;
 use PHPExif\MotionPhoto\MotionPhotoLocator;
 use PHPExif\Xmp;
 use PHPExif\Xmp\XmpReader;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * PHP Exif Reader
@@ -26,23 +29,41 @@ use PHPExif\Xmp\XmpReader;
 class Reader implements ReaderInterface
 {
     /**
+     * Receives the errors the reader recovers from
+     */
+    protected readonly LoggerInterface $logger;
+
+    /**
      * Reader constructor
      *
      * @param bool $xmpSidecar also read the XMP sidecar of the file (photo.jpg.xmp or photo.xmp)
+     * @param LoggerInterface|null $logger receives the errors the reader recovers from; it is given
+     *                                     to the adapter too, if the adapter takes a logger
      */
     public function __construct(
         protected readonly AdapterInterface $adapter,
         protected readonly bool $xmpSidecar = false,
+        ?LoggerInterface $logger = null,
     ) {
+        $this->logger = $logger ?? new NullLogger();
+        // Without a logger of its own, the reader leaves the one of the adapter alone.
+        if ($logger !== null && $adapter instanceof LoggerAwareInterface) {
+            $adapter->setLogger($logger);
+        }
     }
 
     /**
      * Factory for the reader
      *
      * @param bool $xmpSidecar also read the XMP sidecar of the file (photo.jpg.xmp or photo.xmp)
+     * @param LoggerInterface|null $logger receives the errors the reader and its adapter recover from
      */
-    public static function factory(ReaderType $type, string $path = '', bool $xmpSidecar = false): Reader
-    {
+    public static function factory(
+        ReaderType $type,
+        string $path = '',
+        bool $xmpSidecar = false,
+        ?LoggerInterface $logger = null,
+    ): Reader {
         $adapter = match ($type) {
             ReaderType::NATIVE => new NativeAdapter(),
             ReaderType::EXIFTOOL => new ExiftoolAdapter(path: $path),
@@ -50,7 +71,7 @@ class Reader implements ReaderInterface
             ReaderType::IMAGICK => new ImageMagickAdapter(),
         };
 
-        return new Reader($adapter, $xmpSidecar);
+        return new Reader($adapter, $xmpSidecar, $logger);
     }
 
     /**
@@ -65,7 +86,8 @@ class Reader implements ReaderInterface
      * the fields the adapter left empty; keywords are merged.
      *
      * Neither the motion photo nor the XMP can cost the EXIF data: should
-     * reading them fail, the data is returned as the adapter read it.
+     * reading them fail, the data is returned as the adapter read it, and
+     * the error is given to the logger as a warning.
      *
      * @return Exif Instance of Exif object with data
      * @throws PhpExifReaderException If the EXIF data could not be read
@@ -73,8 +95,8 @@ class Reader implements ReaderInterface
     public function read(string $file): Exif
     {
         $exif = $this->adapter->getExifFromFile($file);
-        $this->complete($exif, $file, $this->addMotionPhotoVideo(...));
-        $this->complete($exif, $file, $this->addXmp(...));
+        $this->complete($exif, $file, 'motion photo', $this->addMotionPhotoVideo(...));
+        $this->complete($exif, $file, 'XMP', $this->addXmp(...));
 
         return $exif;
     }
@@ -82,17 +104,22 @@ class Reader implements ReaderInterface
     /**
      * Runs a step that completes the data of the adapter from the file
      * itself. If it fails, whatever the error, the data is put back as it
-     * was before the step.
+     * was before the step, and the error is logged.
      *
+     * @param string $name name of the step, for the log
      * @param \Closure(Exif, string): void $step
      */
-    private function complete(Exif $exif, string $file, \Closure $step): void
+    private function complete(Exif $exif, string $file, string $name, \Closure $step): void
     {
         $data = $exif->getData();
         try {
             $step($exif, $file);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
             $exif->setData($data);
+            $this->logger->warning(
+                sprintf('PHPExif: could not read the %s of %s: %s', $name, $file, $e->getMessage()),
+                ['exception' => $e, 'file' => $file],
+            );
         }
     }
 
@@ -101,7 +128,7 @@ class Reader implements ReaderInterface
      */
     private function addXmp(Exif $exif, string $file): void
     {
-        $xmp = XmpReader::fromFile($file, $this->xmpSidecar);
+        $xmp = XmpReader::fromFile($file, $this->xmpSidecar, $this->logger);
         if ($xmp !== null) {
             $this->fillGapsFromXmp($exif, $xmp);
             $exif->setXmp($xmp);
@@ -114,7 +141,7 @@ class Reader implements ReaderInterface
             return;
         }
 
-        $videoLength = MotionPhotoLocator::locate($file);
+        $videoLength = MotionPhotoLocator::locate($file, $this->logger);
         if ($videoLength > 0) {
             $exif->setMicroVideoOffset((string) $videoLength);
         }

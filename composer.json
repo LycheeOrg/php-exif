@@ -33,6 +33,7 @@
         "ext-fileinfo": "*",
         "fylax/forceutf8": "^5.0.0",
         "php-ffmpeg/php-ffmpeg": "^1.5",
+        "psr/log": "^1.1 || ^2.0 || ^3.0",
         "thecodingmachine/safe": "^3.0"
     },
     "require-dev": {

@@ -104,7 +104,12 @@ class ImageMagick extends AbstractAdapter
         $arrData = [];
         try {
             $iptc = iptcparse($profile);
-        } catch (ImageException) {
+        } catch (ImageException $e) {
+            $this->getLogger()->debug(
+                sprintf('PHPExif: the IPTC profile could not be parsed: %s', $e->getMessage()),
+                ['exception' => $e],
+            );
+
             return $arrData;
         }
 

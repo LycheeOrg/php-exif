@@ -37,6 +37,48 @@ $exif = $reader->read('/path/to/file');
 echo 'Title: ' . $exif->getTitle() . PHP_EOL;
 ```
 
+### Logging
+
+The reader recovers from some errors on its own: a motion photo or XMP
+metadata that cannot be read, a missing or crashing tool, a corrupt IPTC
+block… The EXIF data is then returned without the part that failed. To
+know what failed, and why, give the reader a [PSR-3](https://www.php-fig.org/psr/psr-3/)
+logger, e.g. Monolog or the logger of Laravel or Symfony:
+
+```php
+<?php
+$reader = \PHPExif\Reader\Reader::factory(\PHPExif\Enum\ReaderType::EXIFTOOL, logger: $logger);
+// or
+$reader = new \PHPExif\Reader\Reader(new \PHPExif\Adapter\Native(), logger: $logger);
+```
+
+The reader gives it to its adapter. The errors the reader recovers from are
+logged as warnings, the exception that caused them under the `exception`
+key of the context:
+
+* the motion photo or the XMP of the file, or its sidecar, could not be read;
+* exiftool failed or wrote to its standard error: its exit code and error
+  output are logged, e.g. `Error: File not found - /path/to/file.jpg`;
+* the exiftool or ffprobe binary could not be found.
+
+Expected failures are logged at the debug level: the Native adapter cannot
+read the EXIF data (with the reason given by `exif_read_data`) or the size of
+the file, or the IPTC data cannot be parsed. The FFprobe adapter gives the
+logger to php-ffmpeg too, which logs each ffprobe command it runs at the info
+level, and its failures as errors.
+
+Errors that make reading fail are thrown, not logged.
+
+Without a logger, nothing is logged. An adapter can also be given a logger of
+its own, with `setLogger()`; the XMP and motion photo readers take one as their
+last argument:
+
+```php
+<?php
+$xmp = \PHPExif\Xmp\XmpReader::fromFile('/path/to/file.jpg', withSidecar: true, logger: $logger);
+$videoLength = \PHPExif\MotionPhoto\MotionPhotoLocator::locate('/path/to/file.jpg', $logger);
+```
+
 ### Google Motion Photos
 
 A Google Motion Photo is a JPEG with a short video appended to it. The reader
@@ -110,7 +152,8 @@ Reading XMP requires the `xml` extension; without it, no XMP is read.
 
 Reading XMP never makes reading the EXIF data fail: if the XMP of a file is
 corrupt, too large, or cannot be read, `getXmp()` returns false and the EXIF
-data is returned as the adapter read it. Packets of more than 100,000 XML
+data is returned as the adapter read it. A file that cannot be read is
+[logged](#logging) as a warning. Packets of more than 100,000 XML
 elements and attributes are ignored, so a crafted file cannot exhaust the
 memory of the process.
 
