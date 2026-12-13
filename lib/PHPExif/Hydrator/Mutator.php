@@ -19,8 +19,6 @@ class Mutator implements HydratorInterface
      * Hydrates given array of data into the given Exif object
      *
      * @param object $object
-     * @param array $data
-     * @return void
      */
     public function hydrate($object, array $data): void
     {
@@ -43,7 +41,6 @@ class Mutator implements HydratorInterface
      */
     protected function determineMutator(string $property): string
     {
-        $method = 'set' . ucfirst($property);
-        return $method;
+        return 'set' . ucfirst($property);
     }
 }

@@ -169,8 +169,6 @@ class Exif
 
     /**
      * Returns all EXIF data in the raw original format
-     *
-     * @return array
      */
     public function getRawData(): array
     {
@@ -216,9 +214,6 @@ class Exif
 
     /**
      * Sets the Aperture F-number
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setAperture(string $value): Exif
     {
@@ -243,9 +238,6 @@ class Exif
 
     /**
      * Sets the Author
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setAuthor(string $value): Exif
     {
@@ -270,9 +262,6 @@ class Exif
 
     /**
      * Sets the Headline
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setHeadline(string $value): Exif
     {
@@ -297,9 +286,6 @@ class Exif
 
     /**
      * Sets the Credit
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCredit(string $value): Exif
     {
@@ -324,9 +310,6 @@ class Exif
 
     /**
      * Sets the Source
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setSource(string $value): Exif
     {
@@ -351,9 +334,6 @@ class Exif
 
     /**
      * Sets the Jobtitle
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setJobtitle(string $value): Exif
     {
@@ -378,9 +358,6 @@ class Exif
 
     /**
      * Sets the ISO
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setIso(string $value): Exif
     {
@@ -405,9 +382,6 @@ class Exif
 
     /**
      * Sets the Exposure
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setExposure(string $value): Exif
     {
@@ -433,9 +407,6 @@ class Exif
 
     /**
      * Sets the exposure bias (exposure compensation) in EV
-     *
-     * @param float $value
-     * @return Exif
      */
     public function setExposureBias(float $value): Exif
     {
@@ -461,9 +432,6 @@ class Exif
 
     /**
      * Sets the EXIF white balance mode (0 = auto, 1 = manual)
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setWhiteBalance(int $value): Exif
     {
@@ -490,9 +458,6 @@ class Exif
 
     /**
      * Sets the white balance colour temperature in Kelvin
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setWhiteBalanceTemperature(int $value): Exif
     {
@@ -537,9 +502,6 @@ class Exif
 
     /**
      * Sets the focus distance
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setFocusDistance(string $value): Exif
     {
@@ -564,9 +526,6 @@ class Exif
 
     /**
      * Sets the width
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setWidth(string $value): Exif
     {
@@ -591,9 +550,6 @@ class Exif
 
     /**
      * Sets the height
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setHeight(string $value): Exif
     {
@@ -618,9 +574,6 @@ class Exif
 
     /**
      * Sets the title
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setTitle(string $value): Exif
     {
@@ -645,9 +598,6 @@ class Exif
 
     /**
      * Sets the caption
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCaption(string $value): Exif
     {
@@ -672,9 +622,6 @@ class Exif
 
     /**
      * Sets the copyright
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCopyright(string $value): Exif
     {
@@ -701,7 +648,6 @@ class Exif
      * Sets the keywords
      *
      * @param string|array $value A single keyword or a list of keywords
-     * @return Exif
      */
     public function setKeywords(string|array $value): Exif
     {
@@ -726,9 +672,6 @@ class Exif
 
     /**
      * Sets the camera
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCamera(string $value): Exif
     {
@@ -753,9 +696,6 @@ class Exif
 
     /**
      * Sets the horizontal resolution in DPI
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setHorizontalResolution(string $value): Exif
     {
@@ -780,9 +720,6 @@ class Exif
 
     /**
      * Sets the vertical resolution in DPI
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setVerticalResolution(string $value): Exif
     {
@@ -807,9 +744,6 @@ class Exif
 
     /**
      * Sets the software
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setSoftware(string $value): Exif
     {
@@ -834,9 +768,6 @@ class Exif
 
     /**
      * Sets the focal length in mm
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setFocalLength(string $value): Exif
     {
@@ -861,9 +792,6 @@ class Exif
 
     /**
      * Sets the creation datetime
-     *
-     * @param \DateTime $value
-     * @return Exif
      */
     public function setCreationDate(DateTime $value): Exif
     {
@@ -888,9 +816,6 @@ class Exif
 
     /**
      * Sets the colorspace
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setColorSpace(string $value): Exif
     {
@@ -915,9 +840,6 @@ class Exif
 
     /**
      * Sets the mimetype
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setMimeType(string $value): Exif
     {
@@ -942,9 +864,6 @@ class Exif
 
     /**
      * Sets the filesize
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setFileSize(int $value): Exif
     {
@@ -969,9 +888,6 @@ class Exif
 
     /**
      * Sets the filename
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setFileName(string $value): Exif
     {
@@ -996,9 +912,6 @@ class Exif
 
     /**
      * Sets the orientation
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setOrientation(string $value): Exif
     {
@@ -1023,9 +936,6 @@ class Exif
 
     /**
      * Sets the GPS coordinates
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setGPS(string $value): Exif
     {
@@ -1036,9 +946,6 @@ class Exif
 
     /**
      * Sets the description value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setDescription(string $value): Exif
     {
@@ -1064,9 +971,6 @@ class Exif
 
     /**
      * Sets the Make value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setMake(string $value): Exif
     {
@@ -1091,9 +995,6 @@ class Exif
 
     /**
      * Sets the altitude value
-     *
-     * @param float $value
-     * @return Exif
      */
     public function setAltitude(float $value): Exif
     {
@@ -1118,9 +1019,6 @@ class Exif
 
     /**
      * Sets the altitude value
-     *
-     * @param float $value
-     * @return Exif
      */
     public function setLongitude(float $value): Exif
     {
@@ -1145,9 +1043,6 @@ class Exif
 
     /**
      * Sets the latitude value
-     *
-     * @param float $value
-     * @return Exif
      */
     public function setLatitude(float $value): Exif
     {
@@ -1172,9 +1067,6 @@ class Exif
 
     /**
      * Sets the imgDirection value
-     *
-     * @param float $value
-     * @return Exif
      */
     public function setImgDirection(float $value): Exif
     {
@@ -1200,9 +1092,6 @@ class Exif
 
     /**
      * Sets the Make value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setLens(string $value): Exif
     {
@@ -1227,9 +1116,6 @@ class Exif
 
     /**
      * Sets the content identifier value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setContentIdentifier(string $value): Exif
     {
@@ -1255,9 +1141,6 @@ class Exif
 
     /**
      * Sets the framerate value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setFramerate(string $value): Exif
     {
@@ -1283,9 +1166,6 @@ class Exif
 
     /**
      * Sets the duration value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setDuration(string $value): Exif
     {
@@ -1309,9 +1189,6 @@ class Exif
 
     /**
      * Sets the duration value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setMicroVideoOffset(string $value): Exif
     {
@@ -1336,9 +1213,6 @@ class Exif
 
     /**
      * Sets the GPano projection type (lower-cased by the mappers)
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setProjectionType(string $value): Exif
     {
@@ -1364,9 +1238,6 @@ class Exif
 
     /**
      * Sets the GPano UsePanoramaViewer flag
-     *
-     * @param bool $value
-     * @return Exif
      */
     public function setUsePanoramaViewer(bool $value): Exif
     {
@@ -1378,8 +1249,6 @@ class Exif
     /**
      * Returns the GPano UsePanoramaViewer flag, or null if it does not exist.
      * Unlike the other getters, false is a meaningful value here.
-     *
-     * @return bool|null
      */
     public function getUsePanoramaViewer(): ?bool
     {
@@ -1392,9 +1261,6 @@ class Exif
 
     /**
      * Sets the GPano full panorama width, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setFullPanoWidthPixels(int $value): Exif
     {
@@ -1419,9 +1285,6 @@ class Exif
 
     /**
      * Sets the GPano full panorama height, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setFullPanoHeightPixels(int $value): Exif
     {
@@ -1446,9 +1309,6 @@ class Exif
 
     /**
      * Sets the GPano left offset of the cropped area, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setCroppedAreaLeftPixels(int $value): Exif
     {
@@ -1473,9 +1333,6 @@ class Exif
 
     /**
      * Sets the GPano top offset of the cropped area, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setCroppedAreaTopPixels(int $value): Exif
     {
@@ -1500,9 +1357,6 @@ class Exif
 
     /**
      * Sets the GPano cropped area width, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setCroppedAreaImageWidthPixels(int $value): Exif
     {
@@ -1527,9 +1381,6 @@ class Exif
 
     /**
      * Sets the GPano cropped area height, in pixels
-     *
-     * @param int $value
-     * @return Exif
      */
     public function setCroppedAreaImageHeightPixels(int $value): Exif
     {
@@ -1554,9 +1405,6 @@ class Exif
 
     /**
      * Sets the sublocation value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setSublocation(string $value): Exif
     {
@@ -1581,9 +1429,6 @@ class Exif
 
     /**
      * Sets the city value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCity(string $value): Exif
     {
@@ -1608,9 +1453,6 @@ class Exif
 
     /**
      * Sets the state value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setState(string $value): Exif
     {
@@ -1635,9 +1477,6 @@ class Exif
 
     /**
      * Sets the country value
-     *
-     * @param string $value
-     * @return Exif
      */
     public function setCountry(string $value): Exif
     {
@@ -1662,9 +1501,6 @@ class Exif
 
     /**
      * Sets the XMP metadata
-     *
-     * @param Xmp $value
-     * @return Exif
      */
     public function setXmp(Xmp $value): Exif
     {

@@ -39,9 +39,6 @@ abstract class AbstractAdapter implements AdapterInterface
 
     /**
      * Mutator for the data mapper
-     *
-     * @param \PHPExif\Contracts\MapperInterface $mapper
-     * @return \PHPExif\Contracts\AdapterInterface
      */
     final public function setMapper(MapperInterface $mapper): AdapterInterface
     {
@@ -52,8 +49,6 @@ abstract class AbstractAdapter implements AdapterInterface
 
     /**
      * Accessor for the data mapper
-     *
-     * @return \PHPExif\Contracts\MapperInterface
      */
     public function getMapper(): MapperInterface
     {
@@ -70,9 +65,6 @@ abstract class AbstractAdapter implements AdapterInterface
 
     /**
      * Mutator for the hydrator
-     *
-     * @param \PHPExif\Contracts\HydratorInterface $hydrator
-     * @return \PHPExif\Contracts\AdapterInterface
      */
     public function setHydrator(HydratorInterface $hydrator): AdapterInterface
     {
@@ -83,8 +75,6 @@ abstract class AbstractAdapter implements AdapterInterface
 
     /**
      * Accessor for the data hydrator
-     *
-     * @return \PHPExif\Contracts\HydratorInterface
      */
     public function getHydrator(): HydratorInterface
     {
@@ -101,9 +91,6 @@ abstract class AbstractAdapter implements AdapterInterface
 
     /**
      * Set array of options in the current object
-     *
-     * @param array $options
-     * @return \PHPExif\Contracts\AdapterInterface
      */
     public function setOptions(array $options): AdapterInterface
     {

@@ -85,6 +85,28 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan analyze
 
+  rector:
+    name: "2️⃣ PHP: Rector"
+    runs-on: "ubuntu-latest"
+    needs:
+      - "php_syntax_errors"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@9e72090525849c5e82e596468b86eb55e9cc5401 # 2.32.0
+        with:
+          php-version: "latest"
+          coverage: none
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@a2636af0004d1c0499ffca16ac0b4cc94df70565 # 3.1.0
+
+      # Fails if Rector would change any file: run `vendor/bin/rector process` and commit the result.
+      - name: Run Rector
+        run: vendor/bin/rector process --dry-run
+
   tests:
     name: "2️⃣ PHP ${{ matrix.php-version }}: Tests"
     needs:
