@@ -19,7 +19,7 @@ use function Safe\iptcparse;
  * @category    PHPExif
  * @package     Reader
  */
-class Native extends AbstractAdapter
+final class Native extends AbstractAdapter
 {
     public const INCLUDE_THUMBNAIL = true;
     public const NO_THUMBNAIL      = false;
@@ -41,17 +41,17 @@ class Native extends AbstractAdapter
      *
      * @var array<string>
      */
-    protected array $requiredSections = [];
+    private array $requiredSections = [];
 
     /**
      * Include the thumbnail in the EXIF data?
      */
-    protected bool $includeThumbnail = self::NO_THUMBNAIL;
+    private bool $includeThumbnail = self::NO_THUMBNAIL;
 
     /**
      * Parse the sections as arrays?
      */
-    protected bool $sectionsAsArrays = self::SECTIONS_FLAT;
+    private bool $sectionsAsArrays = self::SECTIONS_FLAT;
 
     protected string $mapperClass = MapperNative::class;
 
@@ -60,7 +60,7 @@ class Native extends AbstractAdapter
      *
      * @var array<string, string>
      */
-    protected array $iptcMapping = [
+    private array $iptcMapping = [
         'title'       => '2#005',
         'keywords'    => '2#025',
         'copyright'   => '2#116',

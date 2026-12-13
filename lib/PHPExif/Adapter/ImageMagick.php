@@ -19,7 +19,7 @@ use function Safe\mime_content_type;
  * @category    PHPExif
  * @package     Reader
  */
-class ImageMagick extends AbstractAdapter
+final class ImageMagick extends AbstractAdapter
 {
     public const TOOL_NAME = 'imagick';
 
@@ -30,7 +30,7 @@ class ImageMagick extends AbstractAdapter
      *
      * @var array<string, string>
      */
-    protected array $iptcMapping = [
+    private array $iptcMapping = [
         'iptc:title'       => '2#005',
         'iptc:keywords'    => '2#025',
         'iptc:copyright'   => '2#116',

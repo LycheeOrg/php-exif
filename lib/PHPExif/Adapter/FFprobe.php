@@ -31,14 +31,14 @@ use function Safe\array_replace_recursive;
  * @category    PHPExif
  * @package     Reader
  */
-class FFprobe extends AbstractAdapter
+final class FFprobe extends AbstractAdapter
 {
     public const TOOL_NAME = 'ffprobe';
 
     /**
      * Path to the exiftool binary
      */
-    protected string $toolPath = '';
+    private string $toolPath;
     protected string $mapperClass = MapperFFprobe::class;
 
 

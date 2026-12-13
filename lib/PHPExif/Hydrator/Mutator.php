@@ -13,7 +13,7 @@ use PHPExif\Contracts\HydratorInterface;
  * @category    PHPExif
  * @package     Hydrator
  */
-class Mutator implements HydratorInterface
+final class Mutator implements HydratorInterface
 {
     /**
      * Hydrates given array of data into the given Exif object
@@ -39,7 +39,7 @@ class Mutator implements HydratorInterface
      * @param string $property  The property to determine the mutator for
      * @return string   The name of the mutator method
      */
-    protected function determineMutator(string $property): string
+    private function determineMutator(string $property): string
     {
         return 'set' . ucfirst($property);
     }

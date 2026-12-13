@@ -13,7 +13,7 @@ class MutatorTest extends \PHPUnit\Framework\TestCase
     }
 
     #[Group('hydrator')]
-    public function testHydrateCallsDetermineMutator()
+    public function testHydrateCallsTheSetterNamedAfterTheProperty()
     {
         // input data
         $input = array(
@@ -21,18 +21,17 @@ class MutatorTest extends \PHPUnit\Framework\TestCase
         );
 
         // create mock
-        $mock = $this->getMockBuilder(Mutator::class)
-            ->onlyMethods(array('determineMutator'))
+        $mock = $this->getMockBuilder('TestClass')
+            ->onlyMethods(array('setFoo'))
             ->getMock();
 
-        $mock->expects($this->exactly(count($input)))
-            ->method('determineMutator')
-            ->willReturn('setFoo');
-
-        $object = new TestClass();
+        $mock->expects($this->once())
+            ->method('setFoo')
+            ->with($this->equalTo($input['foo']));
 
         // do the test
-        $mock->hydrate($object, $input);
+        $hydrator = new Mutator();
+        $hydrator->hydrate($mock, $input);
     }
 
     #[Group('hydrator')]
