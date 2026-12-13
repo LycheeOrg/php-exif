@@ -2,6 +2,7 @@
 
 use FFMpeg\FFProbe as FFMpegFFProbe;
 use PHPExif\Contracts\MapperInterface;
+use PHPExif\Exif;
 use PHPExif\Mapper\FFprobe;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -313,8 +314,8 @@ class FFprobeMapperTest extends \PHPUnit\Framework\TestCase
         $keys = array_keys($mapped);
 
         $expected = array(
-            FFprobe::WIDTH,
-            FFprobe::MIMETYPE
+            Exif::WIDTH,
+            Exif::MIMETYPE
         );
         $this->assertEquals($expected, $keys);
     }

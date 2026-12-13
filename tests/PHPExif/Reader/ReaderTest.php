@@ -27,7 +27,7 @@ class ReaderTest extends \PHPUnit\Framework\TestCase
     public function testGetExifPassedToAdapter()
     {
         $adapter = $this->createMock(AdapterInterface::class);
-        $adapter->expects($this->once())->method('getExifFromFile');
+        $adapter->expects($this->once())->method('getExifFromFile')->willReturn(new Exif());
         $reader = new Reader($adapter);
         $reader->read('/tmp/foo.bar');
     }

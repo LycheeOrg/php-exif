@@ -13,8 +13,8 @@ class XmpReaderTest extends TestCase
         $xmp = XmpReader::fromString(file_get_contents(PHPEXIF_TEST_ROOT . '/files/xmp/lightroom.xmp'));
 
         $this->assertInstanceOf(Xmp::class, $xmp);
-        $this->assertSame('Canon EOS KISS M', $xmp->getCamera());
-        $this->assertSame(0.47, $xmp->getLightroomEdit()?->getExposure());
+        $this->assertSame('Canon EOS KISS M', $xmp->camera);
+        $this->assertSame(0.47, $xmp->lightroomEdit?->exposure);
     }
 
     #[Group('xmp')]
@@ -27,7 +27,7 @@ class XmpReaderTest extends TestCase
     #[Group('xmp')]
     public function testFromFile(): void
     {
-        $this->assertSame('Steppe at dusk', XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/xmp/sample.heic')?->getTitle());
+        $this->assertSame('Steppe at dusk', XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/xmp/sample.heic')?->title);
         $this->assertNull(XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/dsc_5794.jpg'));
     }
 }

@@ -10,7 +10,6 @@ use PHPExif\Contracts\AdapterInterface;
 use PHPExif\Contracts\ReaderInterface;
 use PHPExif\Exif;
 use PHPExif\Enum\ReaderType;
-use PHPExif\Hydrator\Mutator;
 use PHPExif\MotionPhoto\MotionPhotoLocator;
 use PHPExif\Xmp;
 use PHPExif\Xmp\XmpReader;
@@ -77,13 +76,13 @@ class Reader implements ReaderInterface
     /**
      * Reads & parses the EXIF data from given file
      *
-     * When the adapter reports no `MicroVideoOffset`, the video of a Google
+     * When the adapter reports no `microVideoOffset`, the video of a Google
      * Motion Photo (legacy or Motion Photo 1.0 format) is located from the
      * file itself, so every adapter reports it the same way.
      *
      * The XMP metadata is read from the file itself too, whatever the
-     * adapter, and is available from {@see Exif::getXmp()}. Its values fill
-     * the fields the adapter left empty; keywords are merged.
+     * adapter, and is available as {@see Exif::$xmp}. Its values fill the
+     * fields the adapter left empty; keywords are merged.
      *
      * Neither the motion photo nor the XMP can cost the EXIF data: should
      * reading them fail, the data is returned as the adapter read it, and
@@ -95,56 +94,55 @@ class Reader implements ReaderInterface
     public function read(string $file): Exif
     {
         $exif = $this->adapter->getExifFromFile($file);
-        $this->complete($exif, $file, 'motion photo', $this->addMotionPhotoVideo(...));
-        $this->complete($exif, $file, 'XMP', $this->addXmp(...));
+        $exif = $this->complete($exif, $file, 'motion photo', $this->addMotionPhotoVideo(...));
 
-        return $exif;
+        return $this->complete($exif, $file, 'XMP', $this->addXmp(...));
     }
 
     /**
      * Runs a step that completes the data of the adapter from the file
-     * itself. If it fails, whatever the error, the data is put back as it
+     * itself. If it fails, whatever the error, the data is returned as it
      * was before the step, and the error is logged.
      *
      * @param string $name name of the step, for the log
-     * @param \Closure(Exif, string): void $step
+     * @param \Closure(Exif, string): Exif $step
      */
-    private function complete(Exif $exif, string $file, string $name, \Closure $step): void
+    private function complete(Exif $exif, string $file, string $name, \Closure $step): Exif
     {
-        $data = $exif->getData();
         try {
-            $step($exif, $file);
+            return $step($exif, $file);
         } catch (\Throwable $e) {
-            $exif->setData($data);
             $this->logger->warning(
                 sprintf('PHPExif: could not read the %s of %s: %s', $name, $file, $e->getMessage()),
                 ['exception' => $e, 'file' => $file],
             );
+
+            return $exif;
         }
     }
 
-    /**
-     * The XMP is attached last, so a failure while filling the gaps leaves none.
-     */
-    private function addXmp(Exif $exif, string $file): void
+    private function addXmp(Exif $exif, string $file): Exif
     {
         $xmp = XmpReader::fromFile($file, $this->xmpSidecar, $this->logger);
-        if ($xmp !== null) {
-            $this->fillGapsFromXmp($exif, $xmp);
-            $exif->setXmp($xmp);
+        if ($xmp === null) {
+            return $exif;
         }
+
+        return $this->fillGapsFromXmp($exif, $xmp)->withXmp($xmp);
     }
 
-    private function addMotionPhotoVideo(Exif $exif, string $file): void
+    private function addMotionPhotoVideo(Exif $exif, string $file): Exif
     {
-        if ($exif->getMicroVideoOffset() !== false) {
-            return;
+        if ($exif->microVideoOffset !== null) {
+            return $exif;
         }
 
         $videoLength = MotionPhotoLocator::locate($file, $this->logger);
-        if ($videoLength > 0) {
-            $exif->setMicroVideoOffset((string) $videoLength);
+        if ($videoLength <= 0) {
+            return $exif;
         }
+
+        return $exif->with([Exif::MICROVIDEOOFFSET => (string) $videoLength]);
     }
 
     /**
@@ -152,12 +150,12 @@ class Reader implements ReaderInterface
      * the XMP keywords to those of the adapter. The position is taken as a
      * whole: from XMP only if the adapter found neither latitude nor longitude.
      */
-    private function fillGapsFromXmp(Exif $exif, Xmp $xmp): void
+    private function fillGapsFromXmp(Exif $exif, Xmp $xmp): Exif
     {
-        $data = $exif->getData();
-        $hasPosition = isset($data[Exif::LATITUDE]) || isset($data[Exif::LONGITUDE]);
+        $data = $exif->toArray();
+        $hasPosition = $exif->latitude !== null || $exif->longitude !== null;
         $gaps = [];
-        foreach ($xmp->getData() as $field => $value) {
+        foreach ($xmp->toArray() as $field => $value) {
             $isPosition = in_array($field, [Xmp::LATITUDE, Xmp::LONGITUDE, Xmp::GPS], true);
             $isGap = in_array($field, Xmp::EXIF_FIELDS, true) && !isset($data[$field]);
             if ($isGap && !($isPosition && $hasPosition)) {
@@ -165,12 +163,10 @@ class Reader implements ReaderInterface
             }
         }
 
-        $keywords = $xmp->getKeywords();
-        if ($keywords !== false && isset($data[Exif::KEYWORDS])) {
-            $adapterKeywords = array_filter($data[Exif::KEYWORDS], is_string(...));
-            $gaps[Exif::KEYWORDS] = array_values(array_unique(array_merge($adapterKeywords, $keywords)));
+        if ($xmp->keywords !== null && $exif->keywords !== null) {
+            $gaps[Exif::KEYWORDS] = array_values(array_unique([...$exif->keywords, ...$xmp->keywords]));
         }
 
-        (new Mutator())->hydrate($exif, $gaps);
+        return $exif->with($gaps);
     }
 }

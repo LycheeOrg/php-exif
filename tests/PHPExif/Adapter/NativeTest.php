@@ -86,7 +86,7 @@ class NativeTest extends \PHPUnit\Framework\TestCase
         $expected = array('FileSize' => 17,
                           'FileName' => 'empty.jpg',
                           'MimeType' => 'text/plain');
-        $this->assertEquals($expected, $result->getRawData());
+        $this->assertEquals($expected, $result->rawData);
     }
 
     #[Group('native')]
@@ -95,8 +95,8 @@ class NativeTest extends \PHPUnit\Framework\TestCase
         $file = PHPEXIF_TEST_ROOT . '/files/morning_glory_pool_500.jpg';
         $result = $this->adapter->getExifFromFile($file);
         $this->assertInstanceOf('\PHPExif\Exif', $result);
-        $this->assertIsArray($result->getRawData());
-        $this->assertNotEmpty($result->getRawData());
+        $this->assertIsArray($result->rawData);
+        $this->assertNotEmpty($result->rawData);
     }
 
     #[Group('native')]
@@ -164,8 +164,8 @@ class NativeTest extends \PHPUnit\Framework\TestCase
         }
         $result = $this->adapter->getExifFromFile(PHPEXIF_TEST_ROOT . '/files/gpano.jpg');
 
-        $this->assertSame(-0.67, $result->getExposureBias());
-        $this->assertSame(1, $result->getWhiteBalance());
+        $this->assertSame(-0.67, $result->exposureBias);
+        $this->assertSame(1, $result->whiteBalance);
     }
 
     /**
@@ -180,6 +180,6 @@ class NativeTest extends \PHPUnit\Framework\TestCase
         }
         $result = $this->adapter->getExifFromFile(PHPEXIF_TEST_ROOT . '/files/gpano.jpg');
 
-        $this->assertFalse($result->getWhiteBalanceTemperature());
+        $this->assertNull($result->whiteBalanceTemperature);
     }
 }

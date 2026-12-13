@@ -48,11 +48,11 @@ class ReaderXmpTest extends TestCase
     #[DataProvider('imageReaders')]
     public function testXmpIsAttached(AdapterInterface $adapter): void
     {
-        $xmp = (new Reader($adapter))->read(self::FILES . 'xmp/lightroom.jpg')->getXmp();
+        $xmp = (new Reader($adapter))->read(self::FILES . 'xmp/lightroom.jpg')->xmp;
 
         $this->assertInstanceOf(Xmp::class, $xmp);
-        $this->assertSame(2, $xmp->getRating());
-        $this->assertSame(0.47, $xmp->getLightroomEdit()?->getExposure());
+        $this->assertSame(2, $xmp->rating);
+        $this->assertSame(0.47, $xmp->lightroomEdit?->exposure);
     }
 
     #[Group('xmp')]
@@ -62,15 +62,15 @@ class ReaderXmpTest extends TestCase
         // This PNG has XMP only: no EXIF, no IPTC.
         $exif = (new Reader($adapter))->read(self::FILES . 'xmp/sample.png');
 
-        $this->assertSame('Steppe at dusk', $exif->getTitle());
-        $this->assertSame(['Mongolia', 'Хужирт'], $exif->getKeywords());
-        $this->assertSame('Willy Gardiol', $exif->getAuthor());
-        $this->assertSame('Хужирт', $exif->getCity());
-        $this->assertSame('Mongolia', $exif->getCountry());
-        $this->assertSame(46.898392, $exif->getLatitude());
-        $this->assertSame(102.768631, $exif->getLongitude());
-        $this->assertSame('46.898392,102.768631', $exif->getGPS());
-        $this->assertSame('2011-08-17T16:39:37+08:00', ($exif->getCreationDate() ?: null)?->format('c'));
+        $this->assertSame('Steppe at dusk', $exif->title);
+        $this->assertSame(['Mongolia', 'Хужирт'], $exif->keywords);
+        $this->assertSame('Willy Gardiol', $exif->author);
+        $this->assertSame('Хужирт', $exif->city);
+        $this->assertSame('Mongolia', $exif->country);
+        $this->assertSame(46.898392, $exif->latitude);
+        $this->assertSame(102.768631, $exif->longitude);
+        $this->assertSame('46.898392,102.768631', $exif->gps);
+        $this->assertSame('2011-08-17T16:39:37+08:00', $exif->creationDate?->format('c'));
     }
 
     #[Group('xmp')]
@@ -78,36 +78,36 @@ class ReaderXmpTest extends TestCase
     public function testExifValuesWinAndKeywordsAreMerged(AdapterInterface $adapter): void
     {
         $exif = (new Reader($adapter))->read(self::FILES . 'mongolia.jpeg');
-        $xmp = $exif->getXmp();
+        $xmp = $exif->xmp;
 
         $this->assertInstanceOf(Xmp::class, $xmp);
         // EXIF: 102° 46' 7.0716"; XMP: 102° 46.11786'
-        $this->assertSame(102.768631, $xmp->getLongitude());
-        $this->assertNotSame($xmp->getLongitude(), $exif->getLongitude());
-        $this->assertContains('Хужирт', $exif->getKeywords() ?: []);
-        $this->assertContains('Mongolia', $exif->getKeywords() ?: []);
-        $this->assertSame(array_values(array_unique($exif->getKeywords() ?: [])), $exif->getKeywords());
+        $this->assertSame(102.768631, $xmp->longitude);
+        $this->assertNotSame($xmp->longitude, $exif->longitude);
+        $this->assertContains('Хужирт', $exif->keywords ?? []);
+        $this->assertContains('Mongolia', $exif->keywords ?? []);
+        $this->assertSame(array_values(array_unique($exif->keywords ?? [])), $exif->keywords);
     }
 
     #[Group('xmp')]
     public function testAdapterValuesAreKept(): void
     {
         $adapter = $this->createStub(AdapterInterface::class);
-        $adapter->method('getExifFromFile')->willReturn(new Exif([
-            Exif::TITLE => 'From EXIF',
-            Exif::LATITUDE => 1.5,
-            Exif::KEYWORDS => ['Mongolia', 'Ulaanbaatar'],
-        ]));
+        $adapter->method('getExifFromFile')->willReturn(new Exif(
+            title: 'From EXIF',
+            latitude: 1.5,
+            keywords: ['Mongolia', 'Ulaanbaatar'],
+        ));
 
         $exif = (new Reader($adapter))->read(self::FILES . 'xmp/sample.png');
 
-        $this->assertSame('From EXIF', $exif->getTitle());
-        $this->assertSame(1.5, $exif->getLatitude());
+        $this->assertSame('From EXIF', $exif->title);
+        $this->assertSame(1.5, $exif->latitude);
         // The position is taken as a whole: no XMP longitude next to an EXIF latitude.
-        $this->assertFalse($exif->getLongitude());
-        $this->assertFalse($exif->getGPS());
-        $this->assertSame(['Mongolia', 'Ulaanbaatar', 'Хужирт'], $exif->getKeywords());
-        $this->assertSame('Willy Gardiol', $exif->getAuthor());
+        $this->assertNull($exif->longitude);
+        $this->assertNull($exif->gps);
+        $this->assertSame(['Mongolia', 'Ulaanbaatar', 'Хужирт'], $exif->keywords);
+        $this->assertSame('Willy Gardiol', $exif->author);
     }
 
     #[Group('xmp')]
@@ -118,16 +118,16 @@ class ReaderXmpTest extends TestCase
 
         $exif = (new Reader($adapter))->read(self::FILES . 'xmp/sample.png');
 
-        $this->assertArrayNotHasKey(Xmp::RATING, $exif->getData());
-        $this->assertArrayNotHasKey(Xmp::LABEL, $exif->getData());
-        $this->assertArrayNotHasKey(Xmp::HIERARCHICAL_KEYWORDS, $exif->getData());
+        $this->assertArrayNotHasKey(Xmp::RATING, $exif->toArray());
+        $this->assertArrayNotHasKey(Xmp::LABEL, $exif->toArray());
+        $this->assertArrayNotHasKey(Xmp::HIERARCHICAL_KEYWORDS, $exif->toArray());
     }
 
     #[Group('xmp')]
     #[DataProvider('imageReaders')]
     public function testNoXmp(AdapterInterface $adapter): void
     {
-        $this->assertFalse((new Reader($adapter))->read(self::FILES . 'dsc_5794.jpg')->getXmp());
+        $this->assertNull((new Reader($adapter))->read(self::FILES . 'dsc_5794.jpg')->xmp);
     }
 
     #[Group('xmp')]
@@ -135,14 +135,14 @@ class ReaderXmpTest extends TestCase
     {
         $file = self::FILES . 'xmp/lightroom.jpg';
 
-        $embedded = (new Reader(new Native()))->read($file)->getXmp();
-        $withSidecar = (new Reader(new Native(), true))->read($file)->getXmp();
+        $embedded = (new Reader(new Native()))->read($file)->xmp;
+        $withSidecar = (new Reader(new Native(), true))->read($file)->xmp;
 
         $this->assertInstanceOf(Xmp::class, $embedded);
         $this->assertInstanceOf(Xmp::class, $withSidecar);
-        $this->assertArrayNotHasKey('tiff:Make', $embedded->getRawData());
-        $this->assertSame('Canon', $withSidecar->getRawData()['tiff:Make']);
-        $this->assertSame('f/3.5', $withSidecar->getAperture());
+        $this->assertArrayNotHasKey('tiff:Make', $embedded->rawData);
+        $this->assertSame('Canon', $withSidecar->rawData['tiff:Make']);
+        $this->assertSame('f/3.5', $withSidecar->aperture);
     }
 
     #[Group('xmp')]
@@ -160,45 +160,25 @@ class ReaderXmpTest extends TestCase
 
         $exif = Reader::factory(ReaderType::NATIVE, '', true)->read($directory . '/photo.png');
 
-        $this->assertSame(1, ($exif->getXmp() ?: null)?->getRating());
-        $this->assertSame('Edited title', $exif->getTitle());
+        $this->assertSame(1, $exif->xmp?->rating);
+        $this->assertSame('Edited title', $exif->title);
     }
 
     #[Group('xmp')]
-    public function testFailingGapFillingLeavesTheExifDataAsTheAdapterReadIt(): void
+    public function testFailingStepLeavesTheExifDataAsItWas(): void
     {
-        // Title, keywords, author and city are filled before the country fails.
-        $exif = new class ([Exif::CAMERA => 'From EXIF']) extends Exif {
-            public function setCountry(string $value): Exif
-            {
-                throw new RuntimeException('broken');
-            }
-        };
-        $adapter = $this->createStub(AdapterInterface::class);
-        $adapter->method('getExifFromFile')->willReturn($exif);
+        $exif = new Exif(camera: 'From EXIF');
+        $complete = new ReflectionMethod(Reader::class, 'complete');
+        $reader = new Reader($this->createStub(AdapterInterface::class));
 
-        $result = (new Reader($adapter))->read(self::FILES . 'xmp/sample.png');
+        $failed = $complete->invoke($reader, $exif, self::FILES . 'xmp/sample.png', 'XMP', static function (): never {
+            throw new RuntimeException('broken');
+        });
+        $completed = $complete->invoke($reader, $exif, self::FILES . 'xmp/sample.png', 'XMP', static fn (Exif $exif): Exif => $exif->with([Exif::TITLE => 'Title']));
 
-        $this->assertSame([Exif::CAMERA => 'From EXIF'], $result->getData());
-        $this->assertFalse($result->getXmp());
-    }
-
-    #[Group('xmp')]
-    public function testFailingMotionPhotoDoesNotStopTheXmp(): void
-    {
-        $exif = new class () extends Exif {
-            public function setMicroVideoOffset(string $value): Exif
-            {
-                throw new RuntimeException('broken');
-            }
-        };
-        $adapter = $this->createStub(AdapterInterface::class);
-        $adapter->method('getExifFromFile')->willReturn($exif);
-
-        $result = (new Reader($adapter))->read(self::FILES . 'motion_photo_v1.jpg');
-
-        $this->assertFalse($result->getMicroVideoOffset());
-        $this->assertInstanceOf(Xmp::class, $result->getXmp());
+        $this->assertSame($exif, $failed);
+        $this->assertSame([Exif::CAMERA => 'From EXIF', Exif::TITLE => 'Title'], $completed->toArray());
+        $this->assertSame([Exif::CAMERA => 'From EXIF'], $exif->toArray());
     }
 
     #[Group('xmp')]

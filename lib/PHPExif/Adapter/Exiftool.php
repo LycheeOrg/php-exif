@@ -176,13 +176,7 @@ final class Exiftool extends AbstractAdapter
         $mapper->setNumeric($this->numeric);
         $mappedData = $mapper->mapRawData($rawData);
 
-        // hydrate a new Exif object
-        $exif = new Exif();
-        $hydrator = $this->getHydrator();
-        $hydrator->hydrate($exif, $mappedData);
-        $exif->setRawData($rawData);
-
-        return $exif;
+        return Exif::fromArray($mappedData, $rawData);
     }
 
     /**

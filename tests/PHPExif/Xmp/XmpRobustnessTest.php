@@ -93,7 +93,7 @@ class XmpRobustnessTest extends TestCase
     {
         $file = $this->file($bytes);
         $adapter = $this->createStub(AdapterInterface::class);
-        $adapter->method('getExifFromFile')->willReturn(new Exif([Exif::CAMERA => 'From EXIF', Exif::TITLE => 'Title']));
+        $adapter->method('getExifFromFile')->willReturn(new Exif(camera: 'From EXIF', title: 'Title'));
 
         set_error_handler(static function (int $level, string $message): never {
             throw new ErrorException($message, 0, $level);
@@ -104,8 +104,8 @@ class XmpRobustnessTest extends TestCase
             restore_error_handler();
         }
 
-        $this->assertSame('From EXIF', $exif->getCamera());
-        $this->assertSame('Title', $exif->getTitle());
+        $this->assertSame('From EXIF', $exif->camera);
+        $this->assertSame('Title', $exif->title);
     }
 
     private function file(string $bytes): string

@@ -16,7 +16,7 @@ use PHPExif\Contracts\HydratorInterface;
 final class Mutator implements HydratorInterface
 {
     /**
-     * Hydrates given array of data into the given Exif object
+     * Hydrates given array of data into the given object
      *
      * @param object $object
      */

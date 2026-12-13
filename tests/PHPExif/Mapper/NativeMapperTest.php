@@ -295,8 +295,8 @@ class NativeMapperTest extends \PHPUnit\Framework\TestCase
         $keys = array_keys($mapped);
 
         $expected = array(
-            Native::ORIENTATION,
-            Native::COPYRIGHT
+            Exif::ORIENTATION,
+            Exif::COPYRIGHT
         );
         $this->assertEquals($expected, $keys);
     }

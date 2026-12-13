@@ -9,14 +9,15 @@ use function Safe\preg_match;
  * namespace of its XMP, written by Lightroom in exported files (when the
  * export includes all metadata), in sidecars of raw files and in DNG files.
  *
- * The getters read the settings of the current process versions (2012 and
- * later, i.e. Lightroom 4 onwards); those of older process versions
- * (`Exposure`, `Contrast`, `Brightness`…) are in {@see getSettings()} only.
- * A getter returns false when the photo has none of its settings.
+ * Every setting is read once, when the edit is built. The properties hold
+ * the settings of the current process versions (2012 and later, i.e.
+ * Lightroom 4 onwards); those of older process versions (`Exposure`,
+ * `Contrast`, `Brightness`…) are in {@see $settings} only. A property is
+ * null when the photo has none of its settings.
  *
  * @phpstan-import-type XmpValue from XmpParser
  */
-final class LightroomEdit
+final readonly class LightroomEdit
 {
     public const PREFIX = 'crs';
 
@@ -85,7 +86,7 @@ final class LightroomEdit
     private const WHITE_BALANCE_VALUES = ['Temperature', 'Tint', 'IncrementalTemperature', 'IncrementalTint'];
 
     /**
-     * Settings kept as strings by {@see getSettings()} even if they look like
+     * Settings kept as strings by {@see $settings} even if they look like
      * numbers: versions, digests, identifiers, names.
      */
     private const TEXT_SETTING = '/(Version|Digest|UUID|ID|Name|Filename)$/';
@@ -108,15 +109,304 @@ final class LightroomEdit
     ];
 
     /**
-     * @var array<array-key, mixed>|null {@see getSettings()}, computed once
+     * Every setting, keyed by local name, structure fields included, with
+     * values typed: "+0.47" => 0.47, "+19" => 19, "True" => true. Versions,
+     * digests, identifiers and names stay strings; arrays stay arrays.
+     *
+     * @var array<array-key, mixed>
      */
-    private ?array $normalized = null;
+    public array $settings;
+
+    /** Version of Camera Raw that wrote the settings (crs:Version), e.g. "15.0" */
+    public ?string $cameraRawVersion;
+
+    /** Process version (crs:ProcessVersion), e.g. "11.0" */
+    public ?string $processVersion;
+
+    /** Camera profile (crs:CameraProfile), e.g. "Adobe Standard" */
+    public ?string $cameraProfile;
 
     /**
-     * @param array<string, XmpValue> $settings the crs properties as written, keyed by local name
+     * Profile applied on top of the camera profile (crs:Look),
+     * e.g. ["name" => "Adobe Color", "amount" => 1.0]
+     *
+     * @var array{name: string, amount: float}|null
      */
-    public function __construct(private readonly array $settings)
+    public ?array $look;
+
+    /** Whether the photo is converted to black & white (crs:ConvertToGrayscale) */
+    public bool $isMonochrome;
+
+    /** White balance mode (crs:WhiteBalance): "As Shot", "Auto", "Custom", "Daylight"… */
+    public ?string $whiteBalance;
+
+    /** White balance temperature in Kelvin (crs:Temperature), set on raw files */
+    public ?int $temperature;
+
+    /** White balance tint (crs:Tint), set on raw files */
+    public ?int $tint;
+
+    /**
+     * Relative white balance temperature, -100 to 100 (crs:IncrementalTemperature),
+     * set on JPEG, TIFF and other non-raw files
+     */
+    public ?int $incrementalTemperature;
+
+    /**
+     * Relative white balance tint, -100 to 100 (crs:IncrementalTint),
+     * set on JPEG, TIFF and other non-raw files
+     */
+    public ?int $incrementalTint;
+
+    /** Exposure in EV, -5 to 5 (crs:Exposure2012) */
+    public ?float $exposure;
+
+    /** Contrast, -100 to 100 (crs:Contrast2012) */
+    public ?int $contrast;
+
+    /** Highlights, -100 to 100 (crs:Highlights2012) */
+    public ?int $highlights;
+
+    /** Shadows, -100 to 100 (crs:Shadows2012) */
+    public ?int $shadows;
+
+    /** Whites, -100 to 100 (crs:Whites2012) */
+    public ?int $whites;
+
+    /** Blacks, -100 to 100 (crs:Blacks2012) */
+    public ?int $blacks;
+
+    /** Texture, -100 to 100 (crs:Texture) */
+    public ?int $texture;
+
+    /** Clarity, -100 to 100 (crs:Clarity2012) */
+    public ?int $clarity;
+
+    /** Dehaze, -100 to 100 (crs:Dehaze) */
+    public ?float $dehaze;
+
+    /** Vibrance, -100 to 100 (crs:Vibrance) */
+    public ?int $vibrance;
+
+    /** Saturation, -100 to 100 (crs:Saturation) */
+    public ?int $saturation;
+
+    /** Name of the point tone curve (crs:ToneCurveName2012): "Linear", "Custom"… */
+    public ?string $toneCurveName;
+
+    /**
+     * Points of the point tone curves, by channel (CHANNEL_* constants), input
+     * then output level, 0 to 255: ["master" => [[0, 0], [128, 140], [255, 255]], "blue" => …]
+     * (crs:ToneCurvePV2012, …Red, …Green, …Blue). Only the channels that have a curve are present.
+     *
+     * @var array<string, list<array{int, int}>>|null
+     */
+    public ?array $toneCurves;
+
+    /**
+     * Parametric tone curve (crs:Parametric*): shadows, darks, lights,
+     * highlights (-100 to 100) and the shadowSplit, midtoneSplit and
+     * highlightSplit positions
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $parametricCurve;
+
+    /**
+     * HSL / Color Mixer adjustments (crs:HueAdjustment*, SaturationAdjustment*,
+     * LuminanceAdjustment*) by colour (see COLORS):
+     * ["red" => ["hue" => 10, "saturation" => -21, "luminance" => 0], …]
+     *
+     * @var array<string, array<string, int>>|null
+     */
+    public ?array $hsl;
+
+    /**
+     * B&W mixer (crs:GrayMixer*) by colour (see COLORS), used when the photo
+     * is converted to black & white
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $grayMixer;
+
+    /**
+     * Color grading (split toning before Lightroom 10): shadow/midtone/highlight/global
+     * Hue (0 to 359), Saturation and Luminance, plus blending and balance.
+     * Keys: shadowHue, shadowSaturation, shadowLuminance, midtoneHue, …,
+     * globalLuminance, blending, balance
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $colorGrading;
+
+    /**
+     * Sharpening: amount (crs:Sharpness), radius (crs:SharpenRadius, in pixels),
+     * detail (crs:SharpenDetail) and masking (crs:SharpenEdgeMasking)
+     *
+     * @var array<string, int|float>|null
+     */
+    public ?array $sharpening;
+
+    /**
+     * Noise reduction: luminance, luminanceDetail, luminanceContrast, color,
+     * colorDetail and colorSmoothness
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $noiseReduction;
+
+    /**
+     * Post-crop vignette (crs:PostCropVignette*): amount, midpoint, feather,
+     * roundness, style and highlightContrast
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $vignette;
+
+    /**
+     * Grain (crs:Grain*): amount, size and frequency (roughness)
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $grain;
+
+    /**
+     * Lens corrections: profileEnabled (bool), profileSetup ("LensDefaults",
+     * "Auto", "Custom"), profileName, removeChromaticAberration (bool),
+     * distortion and vignetting (manual), defringePurpleAmount and defringeGreenAmount
+     *
+     * @var array<string, bool|int|string>|null
+     */
+    public ?array $lensCorrections;
+
+    /**
+     * Transform (crs:Perspective*): upright mode (0 off, 1 auto, 2 level,
+     * 3 vertical, 4 full, 5 guided), vertical, horizontal, rotate (degrees),
+     * aspect, scale (percent), offsetX and offsetY
+     *
+     * @var array<string, int|float>|null
+     */
+    public ?array $transform;
+
+    /**
+     * Calibration: shadowTint, and the hue and saturation of the red, green
+     * and blue primaries (redHue, redSaturation, …)
+     *
+     * @var array<string, int>|null
+     */
+    public ?array $calibration;
+
+    /**
+     * Crop, edges as fractions of the width and height (0 to 1) and angle in degrees
+     *
+     * @var array{top: float, left: float, bottom: float, right: float, angle: float}|null
+     */
+    public ?array $crop;
+
+    /**
+     * Whether the edit has local adjustments: masks, brushes, gradients or
+     * spot removal (see $settings for their details)
+     */
+    public bool $hasLocalAdjustments;
+
+    /**
+     * @param array<string, XmpValue> $rawSettings the crs properties as written, keyed by local name:
+     *                                             "Exposure2012" => "+0.47". Fields of structures keep
+     *                                             their qualified name ("crs:Amount").
+     */
+    public function __construct(public array $rawSettings)
     {
+        $this->settings = self::normalizeAll($rawSettings);
+        $this->cameraRawVersion = $this->text('Version');
+        $this->processVersion = $this->text('ProcessVersion');
+        $this->cameraProfile = $this->text('CameraProfile');
+        $this->look = $this->readLook();
+        $this->isMonochrome = $this->bool('ConvertToGrayscale') === true;
+        $this->whiteBalance = $this->text('WhiteBalance');
+        $this->temperature = $this->int('Temperature');
+        $this->tint = $this->int('Tint');
+        $this->incrementalTemperature = $this->int('IncrementalTemperature');
+        $this->incrementalTint = $this->int('IncrementalTint');
+        $this->exposure = $this->float('Exposure2012');
+        $this->contrast = $this->int('Contrast2012');
+        $this->highlights = $this->int('Highlights2012');
+        $this->shadows = $this->int('Shadows2012');
+        $this->whites = $this->int('Whites2012');
+        $this->blacks = $this->int('Blacks2012');
+        $this->texture = $this->int('Texture');
+        $this->clarity = $this->int('Clarity2012');
+        $this->dehaze = $this->float('Dehaze');
+        $this->vibrance = $this->int('Vibrance');
+        $this->saturation = $this->int('Saturation');
+        $this->toneCurveName = $this->text('ToneCurveName2012');
+        $this->toneCurves = $this->readToneCurves();
+        $this->parametricCurve = $this->ints([
+            'shadows' => 'ParametricShadows',
+            'darks' => 'ParametricDarks',
+            'lights' => 'ParametricLights',
+            'highlights' => 'ParametricHighlights',
+            'shadowSplit' => 'ParametricShadowSplit',
+            'midtoneSplit' => 'ParametricMidtoneSplit',
+            'highlightSplit' => 'ParametricHighlightSplit',
+        ]);
+        $this->hsl = $this->readHsl();
+        $this->grayMixer = $this->readGrayMixer();
+        $this->colorGrading = $this->ints([
+            'shadowHue' => 'SplitToningShadowHue',
+            'shadowSaturation' => 'SplitToningShadowSaturation',
+            'shadowLuminance' => 'ColorGradeShadowLum',
+            'midtoneHue' => 'ColorGradeMidtoneHue',
+            'midtoneSaturation' => 'ColorGradeMidtoneSat',
+            'midtoneLuminance' => 'ColorGradeMidtoneLum',
+            'highlightHue' => 'SplitToningHighlightHue',
+            'highlightSaturation' => 'SplitToningHighlightSaturation',
+            'highlightLuminance' => 'ColorGradeHighlightLum',
+            'globalHue' => 'ColorGradeGlobalHue',
+            'globalSaturation' => 'ColorGradeGlobalSat',
+            'globalLuminance' => 'ColorGradeGlobalLum',
+            'blending' => 'ColorGradeBlending',
+            'balance' => 'SplitToningBalance',
+        ]);
+        $this->sharpening = $this->readSharpening();
+        $this->noiseReduction = $this->ints([
+            'luminance' => 'LuminanceSmoothing',
+            'luminanceDetail' => 'LuminanceNoiseReductionDetail',
+            'luminanceContrast' => 'LuminanceNoiseReductionContrast',
+            'color' => 'ColorNoiseReduction',
+            'colorDetail' => 'ColorNoiseReductionDetail',
+            'colorSmoothness' => 'ColorNoiseReductionSmoothness',
+        ]);
+        $this->vignette = $this->ints([
+            'amount' => 'PostCropVignetteAmount',
+            'midpoint' => 'PostCropVignetteMidpoint',
+            'feather' => 'PostCropVignetteFeather',
+            'roundness' => 'PostCropVignetteRoundness',
+            'style' => 'PostCropVignetteStyle',
+            'highlightContrast' => 'PostCropVignetteHighlightContrast',
+        ]);
+        $this->grain = $this->ints(['amount' => 'GrainAmount', 'size' => 'GrainSize', 'frequency' => 'GrainFrequency']);
+        $this->lensCorrections = $this->readLensCorrections();
+        $this->transform = $this->numbers([
+            'upright' => 'PerspectiveUpright',
+            'vertical' => 'PerspectiveVertical',
+            'horizontal' => 'PerspectiveHorizontal',
+            'rotate' => 'PerspectiveRotate',
+            'aspect' => 'PerspectiveAspect',
+            'scale' => 'PerspectiveScale',
+            'offsetX' => 'PerspectiveX',
+            'offsetY' => 'PerspectiveY',
+        ]);
+        $this->calibration = $this->ints([
+            'shadowTint' => 'ShadowTint',
+            'redHue' => 'RedHue',
+            'redSaturation' => 'RedSaturation',
+            'greenHue' => 'GreenHue',
+            'greenSaturation' => 'GreenSaturation',
+            'blueHue' => 'BlueHue',
+            'blueSaturation' => 'BlueSaturation',
+        ]);
+        $this->crop = $this->readCrop();
+        $this->hasLocalAdjustments = $this->readHasLocalAdjustments();
     }
 
     /**
@@ -137,64 +427,14 @@ final class LightroomEdit
     }
 
     /**
-     * Every setting as written, keyed by local name: "Exposure2012" => "+0.47".
-     * Fields of structures keep their qualified name ("crs:Amount").
-     *
-     * @return array<string, XmpValue>
+     * @return array{name: string, amount: float}|null
      */
-    public function getRawSettings(): array
+    private function readLook(): ?array
     {
-        return $this->settings;
-    }
-
-    /**
-     * Every setting, keyed by local name, structure fields included, with
-     * values typed: "+0.47" => 0.47, "+19" => 19, "True" => true. Versions,
-     * digests, identifiers and names stay strings; arrays stay arrays.
-     *
-     * @return array<array-key, mixed>
-     */
-    public function getSettings(): array
-    {
-        return $this->normalized ??= self::normalizeAll($this->settings);
-    }
-
-    /**
-     * Returns the version of Camera Raw that wrote the settings (crs:Version), e.g. "15.0"
-     */
-    public function getCameraRawVersion(): string|false
-    {
-        return $this->text('Version');
-    }
-
-    /**
-     * Returns the process version (crs:ProcessVersion), e.g. "11.0"
-     */
-    public function getProcessVersion(): string|false
-    {
-        return $this->text('ProcessVersion');
-    }
-
-    /**
-     * Returns the camera profile (crs:CameraProfile), e.g. "Adobe Standard"
-     */
-    public function getCameraProfile(): string|false
-    {
-        return $this->text('CameraProfile');
-    }
-
-    /**
-     * Returns the profile applied on top of the camera profile (crs:Look),
-     * e.g. ["name" => "Adobe Color", "amount" => 1.0]
-     *
-     * @return array{name: string, amount: float}|false
-     */
-    public function getLook(): array|false
-    {
-        $look = $this->settings['Look'] ?? null;
+        $look = $this->rawSettings['Look'] ?? null;
         $name = is_array($look) ? ($look[self::PREFIX . ':Name'] ?? null) : null;
         if (!is_string($name) || trim($name) === '') {
-            return false;
+            return null;
         }
         $amount = $look[self::PREFIX . ':Amount'] ?? '1';
 
@@ -202,204 +442,32 @@ final class LightroomEdit
     }
 
     /**
-     * Returns whether the photo is converted to black & white (crs:ConvertToGrayscale)
+     * @return array<string, list<array{int, int}>>|null
      */
-    public function isMonochrome(): bool
+    private function readToneCurves(): ?array
     {
-        return $this->bool('ConvertToGrayscale') === true;
-    }
-
-    /**
-     * Returns the white balance mode (crs:WhiteBalance): "As Shot", "Auto", "Custom", "Daylight"…
-     */
-    public function getWhiteBalance(): string|false
-    {
-        return $this->text('WhiteBalance');
-    }
-
-    /**
-     * Returns the white balance temperature in Kelvin (crs:Temperature), set on raw files
-     */
-    public function getTemperature(): int|false
-    {
-        return $this->int('Temperature');
-    }
-
-    /**
-     * Returns the white balance tint (crs:Tint), set on raw files
-     */
-    public function getTint(): int|false
-    {
-        return $this->int('Tint');
-    }
-
-    /**
-     * Returns the relative white balance temperature, -100 to 100 (crs:IncrementalTemperature),
-     * set on JPEG, TIFF and other non-raw files
-     */
-    public function getIncrementalTemperature(): int|false
-    {
-        return $this->int('IncrementalTemperature');
-    }
-
-    /**
-     * Returns the relative white balance tint, -100 to 100 (crs:IncrementalTint),
-     * set on JPEG, TIFF and other non-raw files
-     */
-    public function getIncrementalTint(): int|false
-    {
-        return $this->int('IncrementalTint');
-    }
-
-    /**
-     * Returns the exposure in EV, -5 to 5 (crs:Exposure2012)
-     */
-    public function getExposure(): float|false
-    {
-        return $this->float('Exposure2012');
-    }
-
-    /**
-     * Returns the contrast, -100 to 100 (crs:Contrast2012)
-     */
-    public function getContrast(): int|false
-    {
-        return $this->int('Contrast2012');
-    }
-
-    /**
-     * Returns the highlights, -100 to 100 (crs:Highlights2012)
-     */
-    public function getHighlights(): int|false
-    {
-        return $this->int('Highlights2012');
-    }
-
-    /**
-     * Returns the shadows, -100 to 100 (crs:Shadows2012)
-     */
-    public function getShadows(): int|false
-    {
-        return $this->int('Shadows2012');
-    }
-
-    /**
-     * Returns the whites, -100 to 100 (crs:Whites2012)
-     */
-    public function getWhites(): int|false
-    {
-        return $this->int('Whites2012');
-    }
-
-    /**
-     * Returns the blacks, -100 to 100 (crs:Blacks2012)
-     */
-    public function getBlacks(): int|false
-    {
-        return $this->int('Blacks2012');
-    }
-
-    /**
-     * Returns the texture, -100 to 100 (crs:Texture)
-     */
-    public function getTexture(): int|false
-    {
-        return $this->int('Texture');
-    }
-
-    /**
-     * Returns the clarity, -100 to 100 (crs:Clarity2012)
-     */
-    public function getClarity(): int|false
-    {
-        return $this->int('Clarity2012');
-    }
-
-    /**
-     * Returns the dehaze, -100 to 100 (crs:Dehaze)
-     */
-    public function getDehaze(): float|false
-    {
-        return $this->float('Dehaze');
-    }
-
-    /**
-     * Returns the vibrance, -100 to 100 (crs:Vibrance)
-     */
-    public function getVibrance(): int|false
-    {
-        return $this->int('Vibrance');
-    }
-
-    /**
-     * Returns the saturation, -100 to 100 (crs:Saturation)
-     */
-    public function getSaturation(): int|false
-    {
-        return $this->int('Saturation');
-    }
-
-    /**
-     * Returns the name of the point tone curve (crs:ToneCurveName2012): "Linear", "Custom"…
-     */
-    public function getToneCurveName(): string|false
-    {
-        return $this->text('ToneCurveName2012');
-    }
-
-    /**
-     * Returns the points of a point tone curve (crs:ToneCurvePV2012, …Red, …Green, …Blue),
-     * input then output level, 0 to 255: [[0, 0], [128, 140], [255, 255]]
-     *
-     * @param string $channel one of the CHANNEL_* constants
-     * @return list<array{int, int}>|false
-     */
-    public function getToneCurve(string $channel = self::CHANNEL_MASTER): array|false
-    {
-        $curve = $this->settings[self::TONE_CURVES[$channel] ?? ''] ?? null;
-        if (!is_array($curve)) {
-            return false;
-        }
-
-        $points = [];
-        foreach ($curve as $point) {
-            $coordinates = is_string($point) ? array_map('trim', explode(',', $point)) : [];
-            if (count($coordinates) === 2 && ctype_digit($coordinates[0]) && ctype_digit($coordinates[1])) {
-                $points[] = [(int) $coordinates[0], (int) $coordinates[1]];
+        $curves = [];
+        foreach (self::TONE_CURVES as $channel => $setting) {
+            $curve = $this->rawSettings[$setting] ?? null;
+            $points = [];
+            foreach (is_array($curve) ? $curve : [] as $point) {
+                $coordinates = is_string($point) ? array_map('trim', explode(',', $point)) : [];
+                if (count($coordinates) === 2 && ctype_digit($coordinates[0]) && ctype_digit($coordinates[1])) {
+                    $points[] = [(int) $coordinates[0], (int) $coordinates[1]];
+                }
+            }
+            if ($points !== []) {
+                $curves[$channel] = $points;
             }
         }
 
-        return $points === [] ? false : $points;
+        return $curves === [] ? null : $curves;
     }
 
     /**
-     * Returns the parametric tone curve (crs:Parametric*): shadows, darks,
-     * lights, highlights (-100 to 100) and the shadowSplit, midtoneSplit
-     * and highlightSplit positions
-     *
-     * @return array<string, int>|false
+     * @return array<string, array<string, int>>|null
      */
-    public function getParametricCurve(): array|false
-    {
-        return $this->ints([
-            'shadows' => 'ParametricShadows',
-            'darks' => 'ParametricDarks',
-            'lights' => 'ParametricLights',
-            'highlights' => 'ParametricHighlights',
-            'shadowSplit' => 'ParametricShadowSplit',
-            'midtoneSplit' => 'ParametricMidtoneSplit',
-            'highlightSplit' => 'ParametricHighlightSplit',
-        ]);
-    }
-
-    /**
-     * Returns the HSL / Color Mixer adjustments (crs:HueAdjustment*,
-     * SaturationAdjustment*, LuminanceAdjustment*) by colour (see COLORS):
-     * ["red" => ["hue" => 10, "saturation" => -21, "luminance" => 0], …]
-     *
-     * @return array<string, array<string, int>>|false
-     */
-    public function getHsl(): array|false
+    private function readHsl(): ?array
     {
         $hsl = [];
         foreach (self::COLORS as $color) {
@@ -408,21 +476,18 @@ final class LightroomEdit
                 'saturation' => 'SaturationAdjustment' . ucfirst($color),
                 'luminance' => 'LuminanceAdjustment' . ucfirst($color),
             ]);
-            if ($adjustments !== false) {
+            if ($adjustments !== null) {
                 $hsl[$color] = $adjustments;
             }
         }
 
-        return $hsl === [] ? false : $hsl;
+        return $hsl === [] ? null : $hsl;
     }
 
     /**
-     * Returns the B&W mixer (crs:GrayMixer*) by colour (see COLORS), used
-     * when the photo is converted to black & white
-     *
-     * @return array<string, int>|false
+     * @return array<string, int>|null
      */
-    public function getGrayMixer(): array|false
+    private function readGrayMixer(): ?array
     {
         $settings = [];
         foreach (self::COLORS as $color) {
@@ -433,41 +498,9 @@ final class LightroomEdit
     }
 
     /**
-     * Returns the color grading (split toning before Lightroom 10):
-     * shadow/midtone/highlight/global Hue (0 to 359), Saturation and
-     * Luminance, plus blending and balance.
-     * Keys: shadowHue, shadowSaturation, shadowLuminance, midtoneHue, …,
-     * globalLuminance, blending, balance
-     *
-     * @return array<string, int>|false
+     * @return array<string, int|float>|null
      */
-    public function getColorGrading(): array|false
-    {
-        return $this->ints([
-            'shadowHue' => 'SplitToningShadowHue',
-            'shadowSaturation' => 'SplitToningShadowSaturation',
-            'shadowLuminance' => 'ColorGradeShadowLum',
-            'midtoneHue' => 'ColorGradeMidtoneHue',
-            'midtoneSaturation' => 'ColorGradeMidtoneSat',
-            'midtoneLuminance' => 'ColorGradeMidtoneLum',
-            'highlightHue' => 'SplitToningHighlightHue',
-            'highlightSaturation' => 'SplitToningHighlightSaturation',
-            'highlightLuminance' => 'ColorGradeHighlightLum',
-            'globalHue' => 'ColorGradeGlobalHue',
-            'globalSaturation' => 'ColorGradeGlobalSat',
-            'globalLuminance' => 'ColorGradeGlobalLum',
-            'blending' => 'ColorGradeBlending',
-            'balance' => 'SplitToningBalance',
-        ]);
-    }
-
-    /**
-     * Returns the sharpening: amount (crs:Sharpness), radius (crs:SharpenRadius,
-     * in pixels), detail (crs:SharpenDetail) and masking (crs:SharpenEdgeMasking)
-     *
-     * @return array<string, int|float>|false
-     */
-    public function getSharpening(): array|false
+    private function readSharpening(): ?array
     {
         $sharpening = $this->ints([
             'amount' => 'Sharpness',
@@ -475,68 +508,17 @@ final class LightroomEdit
             'masking' => 'SharpenEdgeMasking',
         ]);
         $radius = $this->float('SharpenRadius');
-        if ($radius === false) {
+        if ($radius === null) {
             return $sharpening;
         }
 
-        return ($sharpening === false ? [] : $sharpening) + ['radius' => $radius];
+        return ($sharpening ?? []) + ['radius' => $radius];
     }
 
     /**
-     * Returns the noise reduction: luminance, luminanceDetail, luminanceContrast,
-     * color, colorDetail and colorSmoothness
-     *
-     * @return array<string, int>|false
+     * @return array<string, bool|int|string>|null
      */
-    public function getNoiseReduction(): array|false
-    {
-        return $this->ints([
-            'luminance' => 'LuminanceSmoothing',
-            'luminanceDetail' => 'LuminanceNoiseReductionDetail',
-            'luminanceContrast' => 'LuminanceNoiseReductionContrast',
-            'color' => 'ColorNoiseReduction',
-            'colorDetail' => 'ColorNoiseReductionDetail',
-            'colorSmoothness' => 'ColorNoiseReductionSmoothness',
-        ]);
-    }
-
-    /**
-     * Returns the post-crop vignette (crs:PostCropVignette*): amount, midpoint,
-     * feather, roundness, style and highlightContrast
-     *
-     * @return array<string, int>|false
-     */
-    public function getVignette(): array|false
-    {
-        return $this->ints([
-            'amount' => 'PostCropVignetteAmount',
-            'midpoint' => 'PostCropVignetteMidpoint',
-            'feather' => 'PostCropVignetteFeather',
-            'roundness' => 'PostCropVignetteRoundness',
-            'style' => 'PostCropVignetteStyle',
-            'highlightContrast' => 'PostCropVignetteHighlightContrast',
-        ]);
-    }
-
-    /**
-     * Returns the grain (crs:Grain*): amount, size and frequency (roughness)
-     *
-     * @return array<string, int>|false
-     */
-    public function getGrain(): array|false
-    {
-        return $this->ints(['amount' => 'GrainAmount', 'size' => 'GrainSize', 'frequency' => 'GrainFrequency']);
-    }
-
-    /**
-     * Returns the lens corrections: profileEnabled (bool), profileSetup
-     * ("LensDefaults", "Auto", "Custom"), profileName, removeChromaticAberration
-     * (bool), distortion and vignetting (manual), defringePurpleAmount and
-     * defringeGreenAmount
-     *
-     * @return array<string, bool|int|string>|false
-     */
-    public function getLensCorrections(): array|false
+    private function readLensCorrections(): ?array
     {
         $corrections = [];
         $switches = ['profileEnabled' => 'LensProfileEnable', 'removeChromaticAberration' => 'AutoLateralCA'];
@@ -548,7 +530,7 @@ final class LightroomEdit
         }
         foreach (['profileSetup' => 'LensProfileSetup', 'profileName' => 'LensProfileName'] as $key => $setting) {
             $value = $this->text($setting);
-            if ($value !== false) {
+            if ($value !== null) {
                 $corrections[$key] = $value;
             }
         }
@@ -558,87 +540,37 @@ final class LightroomEdit
             'defringePurpleAmount' => 'DefringePurpleAmount',
             'defringeGreenAmount' => 'DefringeGreenAmount',
         ]);
-        $corrections += $amounts === false ? [] : $amounts;
+        $corrections += $amounts ?? [];
 
-        return $corrections === [] ? false : $corrections;
+        return $corrections === [] ? null : $corrections;
     }
 
     /**
-     * Returns the transform (crs:Perspective*): upright mode (0 off, 1 auto,
-     * 2 level, 3 vertical, 4 full, 5 guided), vertical, horizontal, rotate
-     * (degrees), aspect, scale (percent), offsetX and offsetY
-     *
-     * @return array<string, int|float>|false
+     * @return array{top: float, left: float, bottom: float, right: float, angle: float}|null
      */
-    public function getTransform(): array|false
+    private function readCrop(): ?array
     {
-        return $this->numbers([
-            'upright' => 'PerspectiveUpright',
-            'vertical' => 'PerspectiveVertical',
-            'horizontal' => 'PerspectiveHorizontal',
-            'rotate' => 'PerspectiveRotate',
-            'aspect' => 'PerspectiveAspect',
-            'scale' => 'PerspectiveScale',
-            'offsetX' => 'PerspectiveX',
-            'offsetY' => 'PerspectiveY',
-        ]);
-    }
-
-    /**
-     * Returns the calibration: shadowTint, and the hue and saturation of the
-     * red, green and blue primaries (redHue, redSaturation, …)
-     *
-     * @return array<string, int>|false
-     */
-    public function getCalibration(): array|false
-    {
-        return $this->ints([
-            'shadowTint' => 'ShadowTint',
-            'redHue' => 'RedHue',
-            'redSaturation' => 'RedSaturation',
-            'greenHue' => 'GreenHue',
-            'greenSaturation' => 'GreenSaturation',
-            'blueHue' => 'BlueHue',
-            'blueSaturation' => 'BlueSaturation',
-        ]);
-    }
-
-    /**
-     * Returns the crop, edges as fractions of the width and height (0 to 1)
-     * and angle in degrees
-     *
-     * @return array{top: float, left: float, bottom: float, right: float, angle: float}|false
-     */
-    public function getCrop(): array|false
-    {
-        $edges = [
-            'top' => $this->float('CropTop'),
-            'left' => $this->float('CropLeft'),
-            'bottom' => $this->float('CropBottom'),
-            'right' => $this->float('CropRight'),
-        ];
-        if ($this->bool('HasCrop') !== true || in_array(false, $edges, true)) {
-            return false;
+        $top = $this->float('CropTop');
+        $left = $this->float('CropLeft');
+        $bottom = $this->float('CropBottom');
+        $right = $this->float('CropRight');
+        if ($this->bool('HasCrop') !== true || $top === null || $left === null || $bottom === null || $right === null) {
+            return null;
         }
-        $angle = $this->float('CropAngle');
 
         return [
-            'top' => $edges['top'],
-            'left' => $edges['left'],
-            'bottom' => $edges['bottom'],
-            'right' => $edges['right'],
-            'angle' => $angle === false ? 0.0 : $angle,
+            'top' => $top,
+            'left' => $left,
+            'bottom' => $bottom,
+            'right' => $right,
+            'angle' => $this->float('CropAngle') ?? 0.0,
         ];
     }
 
-    /**
-     * Returns whether the edit has local adjustments: masks, brushes,
-     * gradients or spot removal (see getSettings() for their details)
-     */
-    public function hasLocalAdjustments(): bool
+    private function readHasLocalAdjustments(): bool
     {
         foreach (self::LOCAL_ADJUSTMENTS as $setting) {
-            $value = $this->settings[$setting] ?? null;
+            $value = $this->rawSettings[$setting] ?? null;
             if (is_array($value) && $value !== []) {
                 return true;
             }
@@ -706,8 +638,8 @@ final class LightroomEdit
     private function presetSettings(): array
     {
         $settings = [];
-        $isPhotoWhiteBalance = in_array($this->getWhiteBalance(), self::PHOTO_WHITE_BALANCES, true);
-        foreach ($this->settings as $setting => $value) {
+        $isPhotoWhiteBalance = in_array($this->whiteBalance, self::PHOTO_WHITE_BALANCES, true);
+        foreach ($this->rawSettings as $setting => $value) {
             if ($setting === self::MASK_GROUPS) {
                 $value = self::adaptiveCorrections($value);
             }
@@ -818,26 +750,26 @@ final class LightroomEdit
 
     /**
      * @param array<string, string> $settings setting by key of the result
-     * @return array<string, int>|false the settings found, as integers
+     * @return array<string, int>|null the settings found, as integers; null if none
      */
-    private function ints(array $settings): array|false
+    private function ints(array $settings): ?array
     {
         $values = [];
         foreach ($settings as $key => $setting) {
             $value = $this->int($setting);
-            if ($value !== false) {
+            if ($value !== null) {
                 $values[$key] = $value;
             }
         }
 
-        return $values === [] ? false : $values;
+        return $values === [] ? null : $values;
     }
 
     /**
      * @param array<string, string> $settings setting by key of the result
-     * @return array<string, int|float>|false the settings found, as numbers
+     * @return array<string, int|float>|null the settings found, as numbers; null if none
      */
-    private function numbers(array $settings): array|false
+    private function numbers(array $settings): ?array
     {
         $values = [];
         foreach ($settings as $key => $setting) {
@@ -847,14 +779,14 @@ final class LightroomEdit
             }
         }
 
-        return $values === [] ? false : $values;
+        return $values === [] ? null : $values;
     }
 
-    private function text(string $setting): string|false
+    private function text(string $setting): ?string
     {
-        $value = $this->settings[$setting] ?? null;
+        $value = $this->rawSettings[$setting] ?? null;
         if (!is_string($value) || trim($value) === '') {
-            return false;
+            return null;
         }
 
         return trim($value);
@@ -862,7 +794,7 @@ final class LightroomEdit
 
     private function number(string $setting): int|float|null
     {
-        $value = $this->settings[$setting] ?? null;
+        $value = $this->rawSettings[$setting] ?? null;
         if (!is_string($value) || !is_numeric(trim($value))) {
             return null;
         }
@@ -871,18 +803,18 @@ final class LightroomEdit
         return is_int($value) || is_float($value) ? $value : null;
     }
 
-    private function int(string $setting): int|false
+    private function int(string $setting): ?int
     {
         $value = $this->number($setting);
 
-        return $value === null ? false : (int) round($value);
+        return $value === null ? null : (int) round($value);
     }
 
-    private function float(string $setting): float|false
+    private function float(string $setting): ?float
     {
         $value = $this->number($setting);
 
-        return $value === null ? false : (float) $value;
+        return $value === null ? null : (float) $value;
     }
 
     /**
@@ -890,7 +822,7 @@ final class LightroomEdit
      */
     private function bool(string $setting): ?bool
     {
-        $value = $this->settings[$setting] ?? null;
+        $value = $this->rawSettings[$setting] ?? null;
         if (!is_string($value)) {
             return null;
         }

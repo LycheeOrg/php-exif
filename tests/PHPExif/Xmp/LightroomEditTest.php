@@ -23,7 +23,7 @@ class LightroomEditTest extends TestCase
 
     private static function edit(string $file): LightroomEdit
     {
-        $edit = XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/xmp/' . $file)?->getLightroomEdit();
+        $edit = XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/xmp/' . $file)?->lightroomEdit;
         self::assertInstanceOf(LightroomEdit::class, $edit);
 
         return $edit;
@@ -38,7 +38,7 @@ class LightroomEditTest extends TestCase
     #[Group('xmp')]
     public function testRawSettings(): void
     {
-        $settings = $this->edit->getRawSettings();
+        $settings = $this->edit->rawSettings;
 
         $this->assertCount(124, $settings);
         $this->assertSame('+0.47', $settings['Exposure2012']);
@@ -48,7 +48,7 @@ class LightroomEditTest extends TestCase
     #[Group('xmp')]
     public function testSettingsAreTyped(): void
     {
-        $settings = $this->edit->getSettings();
+        $settings = $this->edit->settings;
 
         $this->assertSame(0.47, $settings['Exposure2012']);
         $this->assertSame(19, $settings['Tint']);
@@ -68,41 +68,46 @@ class LightroomEditTest extends TestCase
     #[Group('xmp')]
     public function testProfile(): void
     {
-        $this->assertSame('10.5', $this->edit->getCameraRawVersion());
-        $this->assertSame('10.0', $this->edit->getProcessVersion());
-        $this->assertSame('Adobe Standard', $this->edit->getCameraProfile());
-        $this->assertFalse($this->edit->getLook());
-        $this->assertFalse($this->edit->isMonochrome());
+        $this->assertSame('10.5', $this->edit->cameraRawVersion);
+        $this->assertSame('10.0', $this->edit->processVersion);
+        $this->assertSame('Adobe Standard', $this->edit->cameraProfile);
+        $this->assertNull($this->edit->look);
+        $this->assertFalse($this->edit->isMonochrome);
     }
 
     #[Group('xmp')]
     public function testBasic(): void
     {
-        $this->assertSame('Custom', $this->edit->getWhiteBalance());
-        $this->assertSame(5812, $this->edit->getTemperature());
-        $this->assertSame(19, $this->edit->getTint());
-        $this->assertFalse($this->edit->getIncrementalTemperature());
-        $this->assertFalse($this->edit->getIncrementalTint());
-        $this->assertSame(0.47, $this->edit->getExposure());
-        $this->assertSame(51, $this->edit->getContrast());
-        $this->assertSame(-100, $this->edit->getHighlights());
-        $this->assertSame(90, $this->edit->getShadows());
-        $this->assertSame(-1, $this->edit->getWhites());
-        $this->assertSame(-55, $this->edit->getBlacks());
-        $this->assertFalse($this->edit->getTexture());
-        $this->assertSame(-2, $this->edit->getClarity());
-        $this->assertSame(25.0, $this->edit->getDehaze());
-        $this->assertSame(26, $this->edit->getVibrance());
-        $this->assertSame(-3, $this->edit->getSaturation());
+        $this->assertSame('Custom', $this->edit->whiteBalance);
+        $this->assertSame(5812, $this->edit->temperature);
+        $this->assertSame(19, $this->edit->tint);
+        $this->assertNull($this->edit->incrementalTemperature);
+        $this->assertNull($this->edit->incrementalTint);
+        $this->assertSame(0.47, $this->edit->exposure);
+        $this->assertSame(51, $this->edit->contrast);
+        $this->assertSame(-100, $this->edit->highlights);
+        $this->assertSame(90, $this->edit->shadows);
+        $this->assertSame(-1, $this->edit->whites);
+        $this->assertSame(-55, $this->edit->blacks);
+        $this->assertNull($this->edit->texture);
+        $this->assertSame(-2, $this->edit->clarity);
+        $this->assertSame(25.0, $this->edit->dehaze);
+        $this->assertSame(26, $this->edit->vibrance);
+        $this->assertSame(-3, $this->edit->saturation);
     }
 
     #[Group('xmp')]
     public function testToneCurve(): void
     {
-        $this->assertSame('Custom', $this->edit->getToneCurveName());
-        $this->assertSame([[0, 27], [46, 41], [123, 123], [188, 188], [233, 233], [255, 253]], $this->edit->getToneCurve());
-        $this->assertSame([[39, 39], [255, 255]], $this->edit->getToneCurve(LightroomEdit::CHANNEL_BLUE));
-        $this->assertFalse($this->edit->getToneCurve('alpha'));
+        $this->assertSame('Custom', $this->edit->toneCurveName);
+        $curves = $this->edit->toneCurves;
+        $this->assertIsArray($curves);
+        $this->assertSame(
+            [LightroomEdit::CHANNEL_MASTER, LightroomEdit::CHANNEL_RED, LightroomEdit::CHANNEL_GREEN, LightroomEdit::CHANNEL_BLUE],
+            array_keys($curves)
+        );
+        $this->assertSame([[0, 27], [46, 41], [123, 123], [188, 188], [233, 233], [255, 253]], $curves[LightroomEdit::CHANNEL_MASTER]);
+        $this->assertSame([[39, 39], [255, 255]], $curves[LightroomEdit::CHANNEL_BLUE]);
         $this->assertSame([
             'shadows' => 5,
             'darks' => 9,
@@ -111,24 +116,24 @@ class LightroomEditTest extends TestCase
             'shadowSplit' => 25,
             'midtoneSplit' => 50,
             'highlightSplit' => 75,
-        ], $this->edit->getParametricCurve());
+        ], $this->edit->parametricCurve);
     }
 
     #[Group('xmp')]
     public function testColor(): void
     {
-        $hsl = $this->edit->getHsl();
+        $hsl = $this->edit->hsl;
         $this->assertIsArray($hsl);
         $this->assertSame(LightroomEdit::COLORS, array_keys($hsl));
         $this->assertSame(['hue' => 0, 'saturation' => -80, 'luminance' => 0], $hsl['green']);
-        $this->assertFalse($this->edit->getGrayMixer());
+        $this->assertNull($this->edit->grayMixer);
         $this->assertSame([
             'shadowHue' => 194,
             'shadowSaturation' => 11,
             'highlightHue' => 265,
             'highlightSaturation' => 9,
             'balance' => -16,
-        ], $this->edit->getColorGrading());
+        ], $this->edit->colorGrading);
         $this->assertSame([
             'shadowTint' => 27,
             'redHue' => 10,
@@ -137,13 +142,13 @@ class LightroomEditTest extends TestCase
             'greenSaturation' => 0,
             'blueHue' => -11,
             'blueSaturation' => 0,
-        ], $this->edit->getCalibration());
+        ], $this->edit->calibration);
     }
 
     #[Group('xmp')]
     public function testDetailAndEffects(): void
     {
-        $this->assertSame(['amount' => 78, 'detail' => 0, 'masking' => 0, 'radius' => 1.0], $this->edit->getSharpening());
+        $this->assertSame(['amount' => 78, 'detail' => 0, 'masking' => 0, 'radius' => 1.0], $this->edit->sharpening);
         $this->assertSame([
             'luminance' => 13,
             'luminanceDetail' => 50,
@@ -151,9 +156,9 @@ class LightroomEditTest extends TestCase
             'color' => 25,
             'colorDetail' => 50,
             'colorSmoothness' => 50,
-        ], $this->edit->getNoiseReduction());
-        $this->assertSame(['amount' => 0], $this->edit->getVignette());
-        $this->assertSame(['amount' => 0], $this->edit->getGrain());
+        ], $this->edit->noiseReduction);
+        $this->assertSame(['amount' => 0], $this->edit->vignette);
+        $this->assertSame(['amount' => 0], $this->edit->grain);
     }
 
     #[Group('xmp')]
@@ -168,7 +173,7 @@ class LightroomEditTest extends TestCase
             'vignetting' => 0,
             'defringePurpleAmount' => 0,
             'defringeGreenAmount' => 0,
-        ], $this->edit->getLensCorrections());
+        ], $this->edit->lensCorrections);
         $this->assertSame([
             'upright' => 0,
             'vertical' => 0,
@@ -178,9 +183,9 @@ class LightroomEditTest extends TestCase
             'scale' => 100,
             'offsetX' => 0.0,
             'offsetY' => 0.0,
-        ], $this->edit->getTransform());
-        $this->assertFalse($this->edit->getCrop());
-        $this->assertFalse($this->edit->hasLocalAdjustments());
+        ], $this->edit->transform);
+        $this->assertNull($this->edit->crop);
+        $this->assertFalse($this->edit->hasLocalAdjustments);
     }
 
     #[Group('xmp')]
@@ -203,28 +208,28 @@ class LightroomEditTest extends TestCase
             'Exposure2012' => 'bright',
         ]);
 
-        $this->assertTrue($edit->isMonochrome());
-        $this->assertSame(['red' => -12, 'blue' => 20], $edit->getGrayMixer());
-        $this->assertSame(8, $edit->getIncrementalTemperature());
-        $this->assertSame(-3, $edit->getIncrementalTint());
-        $this->assertSame(15, $edit->getTexture());
-        $this->assertSame(['name' => 'Adobe Monochrome', 'amount' => 0.5], $edit->getLook());
-        $this->assertSame(['top' => 0.1, 'left' => 0.05, 'bottom' => 0.9, 'right' => 0.95, 'angle' => 0.0], $edit->getCrop());
-        $this->assertTrue($edit->hasLocalAdjustments());
-        $this->assertFalse($edit->getExposure());
-        $this->assertFalse($edit->getHsl());
-        $this->assertFalse($edit->getLensCorrections());
-        $this->assertFalse($edit->getTransform());
-        $this->assertFalse($edit->getSharpening());
-        $this->assertFalse($edit->getToneCurve());
-        $this->assertFalse($edit->getWhiteBalance());
+        $this->assertTrue($edit->isMonochrome);
+        $this->assertSame(['red' => -12, 'blue' => 20], $edit->grayMixer);
+        $this->assertSame(8, $edit->incrementalTemperature);
+        $this->assertSame(-3, $edit->incrementalTint);
+        $this->assertSame(15, $edit->texture);
+        $this->assertSame(['name' => 'Adobe Monochrome', 'amount' => 0.5], $edit->look);
+        $this->assertSame(['top' => 0.1, 'left' => 0.05, 'bottom' => 0.9, 'right' => 0.95, 'angle' => 0.0], $edit->crop);
+        $this->assertTrue($edit->hasLocalAdjustments);
+        $this->assertNull($edit->exposure);
+        $this->assertNull($edit->hsl);
+        $this->assertNull($edit->lensCorrections);
+        $this->assertNull($edit->transform);
+        $this->assertNull($edit->sharpening);
+        $this->assertNull($edit->toneCurves);
+        $this->assertNull($edit->whiteBalance);
     }
 
     #[Group('xmp')]
     public function testSpotRemovalOfOlderVersionsIsALocalAdjustment(): void
     {
-        $this->assertTrue((new LightroomEdit(['RetouchInfo' => ['centerX = 0.5, centerY = 0.5']]))->hasLocalAdjustments());
-        $this->assertFalse((new LightroomEdit(['RetouchInfo' => []]))->hasLocalAdjustments());
+        $this->assertTrue((new LightroomEdit(['RetouchInfo' => ['centerX = 0.5, centerY = 0.5']]))->hasLocalAdjustments);
+        $this->assertFalse((new LightroomEdit(['RetouchInfo' => []]))->hasLocalAdjustments);
     }
 
     #[Group('xmp')]
@@ -232,13 +237,13 @@ class LightroomEditTest extends TestCase
     {
         $edit = new LightroomEdit(['HasCrop' => 'True', 'CropTop' => '0.1', 'CropLeft' => '0', 'CropBottom' => '1']);
 
-        $this->assertFalse($edit->getCrop());
+        $this->assertNull($edit->crop);
     }
 
     #[Group('xmp')]
     public function testSharpeningRadiusAlone(): void
     {
-        $this->assertSame(['radius' => 1.5], (new LightroomEdit(['SharpenRadius' => '+1.5']))->getSharpening());
+        $this->assertSame(['radius' => 1.5], (new LightroomEdit(['SharpenRadius' => '+1.5']))->sharpening);
     }
 
     #[Group('xmp')]
@@ -246,8 +251,8 @@ class LightroomEditTest extends TestCase
     {
         $edit = new LightroomEdit(['ToneCurvePV2012' => ['0, 0', 'oops', '1, 2, 3', ['crs:X' => '1'], '-1, 5', '255, 255']]);
 
-        $this->assertSame([[0, 0], [255, 255]], $edit->getToneCurve());
-        $this->assertFalse((new LightroomEdit(['ToneCurvePV2012' => ['oops']]))->getToneCurve());
+        $this->assertSame([LightroomEdit::CHANNEL_MASTER => [[0, 0], [255, 255]]], $edit->toneCurves);
+        $this->assertNull((new LightroomEdit(['ToneCurvePV2012' => ['oops']]))->toneCurves);
     }
 
     #[Group('xmp')]
@@ -280,7 +285,7 @@ class LightroomEditTest extends TestCase
     public function testPresetCarriesEveryGlobalSetting(): void
     {
         $properties = XmpParser::parse($this->edit->toPreset('Look'));
-        $settings = $this->edit->getRawSettings();
+        $settings = $this->edit->rawSettings;
 
         // 124 settings, of which 16 describe this photo and HasSettings is written anew,
         // plus 19 header and footer properties.
@@ -325,25 +330,25 @@ class LightroomEditTest extends TestCase
     {
         $edit = self::edit('lightroom-15.jpg');
 
-        $this->assertCount(129, $edit->getRawSettings());
-        $this->assertSame('18.7', $edit->getCameraRawVersion());
-        $this->assertSame('15.4', $edit->getProcessVersion());
-        $this->assertSame('Camera Faithful', $edit->getCameraProfile());
-        $this->assertSame('As Shot', $edit->getWhiteBalance());
-        $this->assertSame(0.2, $edit->getExposure());
-        $this->assertSame(0, $edit->getTexture());
-        $this->assertSame(50, ($edit->getColorGrading() ?: [])['blending'] ?? null);
+        $this->assertCount(129, $edit->rawSettings);
+        $this->assertSame('18.7', $edit->cameraRawVersion);
+        $this->assertSame('15.4', $edit->processVersion);
+        $this->assertSame('Camera Faithful', $edit->cameraProfile);
+        $this->assertSame('As Shot', $edit->whiteBalance);
+        $this->assertSame(0.2, $edit->exposure);
+        $this->assertSame(0, $edit->texture);
+        $this->assertSame(50, ($edit->colorGrading ?? [])['blending'] ?? null);
         $this->assertSame(
             ['top' => 0.0, 'left' => 0.0, 'bottom' => 0.847866, 'right' => 0.847866, 'angle' => 0.0],
-            $edit->getCrop()
+            $edit->crop
         );
-        $this->assertTrue($edit->hasLocalAdjustments());
+        $this->assertTrue($edit->hasLocalAdjustments);
     }
 
     #[Group('xmp')]
     public function testCurrentLightroomMasksAndNewSettings(): void
     {
-        $settings = self::edit('lightroom-15.jpg')->getSettings();
+        $settings = self::edit('lightroom-15.jpg')->settings;
 
         $this->assertSame(0, $settings['Glow']);
         $this->assertSame(0, $settings['HDREditMode']);
@@ -380,7 +385,7 @@ class LightroomEditTest extends TestCase
         }
 
         // The AI mask is kept, as written but for the digests of the mask computed for this photo.
-        $expected = $edit->getRawSettings()['MaskGroupBasedCorrections'];
+        $expected = $edit->rawSettings['MaskGroupBasedCorrections'];
         unset($expected[0]['crs:CorrectionMasks'][0]['crs:MaskDigest'], $expected[0]['crs:CorrectionMasks'][0]['crs:InputDigest']);
         $this->assertSame($expected, $properties['crs:MaskGroupBasedCorrections']);
         $mask = $properties['crs:MaskGroupBasedCorrections'][0]['crs:CorrectionMasks'][0];
