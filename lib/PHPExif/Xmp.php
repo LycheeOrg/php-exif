@@ -4,7 +4,6 @@ namespace PHPExif;
 
 use DateTime;
 use PHPExif\Hydrator\CastsFields;
-use PHPExif\Xmp\LightroomEdit;
 
 /**
  * XMP metadata of a file: the packet embedded in it and, if the reader was

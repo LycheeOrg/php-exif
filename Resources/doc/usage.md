@@ -194,7 +194,7 @@ memory of the process.
 
 The Lightroom / Camera Raw develop settings (`crs` namespace) of a photo
 exported with its metadata, or of a raw file with its sidecar, are given by
-`\PHPExif\Xmp\LightroomEdit`:
+`\PHPExif\LightroomEdit`:
 
 ```php
 <?php

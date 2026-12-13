@@ -2,7 +2,7 @@
 
 use PHPExif\Exif;
 use PHPExif\Xmp;
-use PHPExif\Xmp\LightroomEdit;
+use PHPExif\LightroomEdit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;

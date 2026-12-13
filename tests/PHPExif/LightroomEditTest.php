@@ -1,6 +1,6 @@
 <?php
 
-use PHPExif\Xmp\LightroomEdit;
+use PHPExif\LightroomEdit;
 use PHPExif\Xmp\XmpParser;
 use PHPExif\Xmp\XmpReader;
 use PHPUnit\Framework\Attributes\Group;

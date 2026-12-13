@@ -1,6 +1,8 @@
 <?php
 
-namespace PHPExif\Xmp;
+namespace PHPExif;
+
+use PHPExif\Xmp\XmpWriter;
 
 use function Safe\preg_match;
 
@@ -15,7 +17,7 @@ use function Safe\preg_match;
  * `Contrast`, `Brightness`…) are in {@see $settings} only. A property is
  * null when the photo has none of its settings.
  *
- * @phpstan-import-type XmpValue from XmpParser
+ * @phpstan-import-type XmpValue from \PHPExif\Xmp\XmpParser
  */
 final readonly class LightroomEdit
 {
