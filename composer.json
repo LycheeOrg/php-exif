@@ -66,8 +66,7 @@
         ],
         "run-tests": [
             "@putenv XDEBUG_MODE=coverage",
-            "vendor/bin/phpunit -c phpunit.xml.dist",
-            "vendor/bin/phpunit --coverage-clover=coverage.xml"
+            "vendor/bin/phpunit -c phpunit.xml.dist --coverage-clover=coverage.xml"
         ],
         "validate-files": [
             "vendor/bin/parallel-lint --exclude vendor --exclude imagick ."
