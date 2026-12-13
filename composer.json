@@ -15,12 +15,6 @@
             "role": "Creator"
         }
     ],
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/LycheeOrg/phpstan-lychee"
-        }
-    ],
     "keywords": [
         "EXIF",
         "IPTC",
