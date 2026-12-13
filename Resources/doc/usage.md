@@ -203,15 +203,20 @@ $edit = $exif->xmp?->lightroomEdit; // null if there is no edit
 $edit->processVersion;          // "15.4"
 $edit->exposure;                // 0.47
 $edit->contrast;                // 51
-$edit->toneCurves;              // ["master" => [[0, 27], [46, 41], …, [255, 253]], "blue" => …]
-$edit->hsl;                     // ["red" => ["hue" => 10, "saturation" => -21, "luminance" => 0], …]
-$edit->colorGrading;            // ["shadowHue" => 194, "shadowSaturation" => 11, …]
-$edit->crop;                    // ["top" => 0.0, "left" => 0.0, "bottom" => 0.85, "right" => 0.85, "angle" => 0.0]
+$edit->toneCurves->master;      // [ToneCurvePoint(input: 0, output: 27), …, ToneCurvePoint(input: 255, output: 253)]
+$edit->hsl->red->saturation;    // -21
+$edit->colorGrading->shadowHue; // 194
+$edit->crop->bottom;            // 0.85 (top, left, bottom, right and angle)
 $edit->hasLocalAdjustments;     // masks, brushes, gradients, spot removal
 
 $edit->settings;                // every setting, typed: ["Exposure2012" => 0.47, "HasCrop" => true, …]
 $edit->rawSettings;             // every setting, as written: ["Exposure2012" => "+0.47", …]
 ```
+
+Groups of settings, like the crop, the HSL adjustments or the tone curves, are
+objects of the `\PHPExif\LightroomEdit` namespace (`Crop`, `Hsl`,
+`ToneCurves`…). Such an object is null when the photo has none of its
+settings, and one of its properties is null when the photo lacks that setting.
 
 The edit can be saved as a develop preset to import into Lightroom or
 Camera Raw. AI masks (subject, sky, background, people…) are kept, like in

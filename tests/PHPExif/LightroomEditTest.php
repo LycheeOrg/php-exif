@@ -1,6 +1,21 @@
 <?php
 
 use PHPExif\LightroomEdit;
+use PHPExif\LightroomEdit\Calibration;
+use PHPExif\LightroomEdit\ColorGrading;
+use PHPExif\LightroomEdit\Crop;
+use PHPExif\LightroomEdit\Grain;
+use PHPExif\LightroomEdit\GrayMixer;
+use PHPExif\LightroomEdit\HslAdjustment;
+use PHPExif\LightroomEdit\LensCorrections;
+use PHPExif\LightroomEdit\Look;
+use PHPExif\LightroomEdit\NoiseReduction;
+use PHPExif\LightroomEdit\ParametricCurve;
+use PHPExif\LightroomEdit\Sharpening;
+use PHPExif\LightroomEdit\ToneCurvePoint;
+use PHPExif\LightroomEdit\ToneCurves;
+use PHPExif\LightroomEdit\Transform;
+use PHPExif\LightroomEdit\Vignette;
 use PHPExif\Xmp\XmpParser;
 use PHPExif\Xmp\XmpReader;
 use PHPUnit\Framework\Attributes\Group;
@@ -27,6 +42,15 @@ class LightroomEditTest extends TestCase
         self::assertInstanceOf(LightroomEdit::class, $edit);
 
         return $edit;
+    }
+
+    /**
+     * @param array{int, int} ...$points input and output levels
+     * @return list<ToneCurvePoint>
+     */
+    private static function points(array ...$points): array
+    {
+        return array_map(static fn (array $point): ToneCurvePoint => new ToneCurvePoint($point[0], $point[1]), array_values($points));
     }
 
     #[Group('xmp')]
@@ -100,90 +124,90 @@ class LightroomEditTest extends TestCase
     public function testToneCurve(): void
     {
         $this->assertSame('Custom', $this->edit->toneCurveName);
-        $curves = $this->edit->toneCurves;
-        $this->assertIsArray($curves);
-        $this->assertSame(
-            [LightroomEdit::CHANNEL_MASTER, LightroomEdit::CHANNEL_RED, LightroomEdit::CHANNEL_GREEN, LightroomEdit::CHANNEL_BLUE],
-            array_keys($curves)
-        );
-        $this->assertSame([[0, 27], [46, 41], [123, 123], [188, 188], [233, 233], [255, 253]], $curves[LightroomEdit::CHANNEL_MASTER]);
-        $this->assertSame([[39, 39], [255, 255]], $curves[LightroomEdit::CHANNEL_BLUE]);
-        $this->assertSame([
-            'shadows' => 5,
-            'darks' => 9,
-            'lights' => 0,
-            'highlights' => 40,
-            'shadowSplit' => 25,
-            'midtoneSplit' => 50,
-            'highlightSplit' => 75,
-        ], $this->edit->parametricCurve);
+        $this->assertEquals(new ToneCurves(
+            master: self::points([0, 27], [46, 41], [123, 123], [188, 188], [233, 233], [255, 253]),
+            red: self::points([0, 0], [255, 255]),
+            green: self::points([0, 0], [255, 255]),
+            blue: self::points([39, 39], [255, 255]),
+        ), $this->edit->toneCurves);
+        $this->assertEquals(new ParametricCurve(
+            shadows: 5,
+            darks: 9,
+            lights: 0,
+            highlights: 40,
+            shadowSplit: 25,
+            midtoneSplit: 50,
+            highlightSplit: 75,
+        ), $this->edit->parametricCurve);
     }
 
     #[Group('xmp')]
     public function testColor(): void
     {
         $hsl = $this->edit->hsl;
-        $this->assertIsArray($hsl);
-        $this->assertSame(LightroomEdit::COLORS, array_keys($hsl));
-        $this->assertSame(['hue' => 0, 'saturation' => -80, 'luminance' => 0], $hsl['green']);
+        $this->assertNotNull($hsl);
+        foreach (['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta'] as $color) {
+            $this->assertInstanceOf(HslAdjustment::class, $hsl->{$color}, $color);
+        }
+        $this->assertEquals(new HslAdjustment(hue: 0, saturation: -80, luminance: 0), $hsl->green);
         $this->assertNull($this->edit->grayMixer);
-        $this->assertSame([
-            'shadowHue' => 194,
-            'shadowSaturation' => 11,
-            'highlightHue' => 265,
-            'highlightSaturation' => 9,
-            'balance' => -16,
-        ], $this->edit->colorGrading);
-        $this->assertSame([
-            'shadowTint' => 27,
-            'redHue' => 10,
-            'redSaturation' => 0,
-            'greenHue' => -14,
-            'greenSaturation' => 0,
-            'blueHue' => -11,
-            'blueSaturation' => 0,
-        ], $this->edit->calibration);
+        $this->assertEquals(new ColorGrading(
+            shadowHue: 194,
+            shadowSaturation: 11,
+            highlightHue: 265,
+            highlightSaturation: 9,
+            balance: -16,
+        ), $this->edit->colorGrading);
+        $this->assertEquals(new Calibration(
+            shadowTint: 27,
+            redHue: 10,
+            redSaturation: 0,
+            greenHue: -14,
+            greenSaturation: 0,
+            blueHue: -11,
+            blueSaturation: 0,
+        ), $this->edit->calibration);
     }
 
     #[Group('xmp')]
     public function testDetailAndEffects(): void
     {
-        $this->assertSame(['amount' => 78, 'detail' => 0, 'masking' => 0, 'radius' => 1.0], $this->edit->sharpening);
-        $this->assertSame([
-            'luminance' => 13,
-            'luminanceDetail' => 50,
-            'luminanceContrast' => 0,
-            'color' => 25,
-            'colorDetail' => 50,
-            'colorSmoothness' => 50,
-        ], $this->edit->noiseReduction);
-        $this->assertSame(['amount' => 0], $this->edit->vignette);
-        $this->assertSame(['amount' => 0], $this->edit->grain);
+        $this->assertEquals(new Sharpening(amount: 78, radius: 1.0, detail: 0, masking: 0), $this->edit->sharpening);
+        $this->assertEquals(new NoiseReduction(
+            luminance: 13,
+            luminanceDetail: 50,
+            luminanceContrast: 0,
+            color: 25,
+            colorDetail: 50,
+            colorSmoothness: 50,
+        ), $this->edit->noiseReduction);
+        $this->assertEquals(new Vignette(amount: 0), $this->edit->vignette);
+        $this->assertEquals(new Grain(amount: 0), $this->edit->grain);
     }
 
     #[Group('xmp')]
     public function testOptics(): void
     {
-        $this->assertSame([
-            'profileEnabled' => true,
-            'removeChromaticAberration' => false,
-            'profileSetup' => 'LensDefaults',
-            'profileName' => 'Adobe (Canon EF-M 15-45mm f/3.5-6.3 IS STM)',
-            'distortion' => 0,
-            'vignetting' => 0,
-            'defringePurpleAmount' => 0,
-            'defringeGreenAmount' => 0,
-        ], $this->edit->lensCorrections);
-        $this->assertSame([
-            'upright' => 0,
-            'vertical' => 0,
-            'horizontal' => 0,
-            'rotate' => 0.0,
-            'aspect' => 0,
-            'scale' => 100,
-            'offsetX' => 0.0,
-            'offsetY' => 0.0,
-        ], $this->edit->transform);
+        $this->assertEquals(new LensCorrections(
+            profileEnabled: true,
+            profileSetup: 'LensDefaults',
+            profileName: 'Adobe (Canon EF-M 15-45mm f/3.5-6.3 IS STM)',
+            removeChromaticAberration: false,
+            distortion: 0,
+            vignetting: 0,
+            defringePurpleAmount: 0,
+            defringeGreenAmount: 0,
+        ), $this->edit->lensCorrections);
+        $this->assertEquals(new Transform(
+            upright: 0,
+            vertical: 0,
+            horizontal: 0,
+            rotate: 0.0,
+            aspect: 0,
+            scale: 100,
+            offsetX: 0.0,
+            offsetY: 0.0,
+        ), $this->edit->transform);
         $this->assertNull($this->edit->crop);
         $this->assertFalse($this->edit->hasLocalAdjustments);
     }
@@ -209,12 +233,12 @@ class LightroomEditTest extends TestCase
         ]);
 
         $this->assertTrue($edit->isMonochrome);
-        $this->assertSame(['red' => -12, 'blue' => 20], $edit->grayMixer);
+        $this->assertEquals(new GrayMixer(red: -12, blue: 20), $edit->grayMixer);
         $this->assertSame(8, $edit->incrementalTemperature);
         $this->assertSame(-3, $edit->incrementalTint);
         $this->assertSame(15, $edit->texture);
-        $this->assertSame(['name' => 'Adobe Monochrome', 'amount' => 0.5], $edit->look);
-        $this->assertSame(['top' => 0.1, 'left' => 0.05, 'bottom' => 0.9, 'right' => 0.95, 'angle' => 0.0], $edit->crop);
+        $this->assertEquals(new Look(name: 'Adobe Monochrome', amount: 0.5), $edit->look);
+        $this->assertEquals(new Crop(top: 0.1, left: 0.05, bottom: 0.9, right: 0.95, angle: 0.0), $edit->crop);
         $this->assertTrue($edit->hasLocalAdjustments);
         $this->assertNull($edit->exposure);
         $this->assertNull($edit->hsl);
@@ -243,7 +267,7 @@ class LightroomEditTest extends TestCase
     #[Group('xmp')]
     public function testSharpeningRadiusAlone(): void
     {
-        $this->assertSame(['radius' => 1.5], (new LightroomEdit(['SharpenRadius' => '+1.5']))->sharpening);
+        $this->assertEquals(new Sharpening(radius: 1.5), (new LightroomEdit(['SharpenRadius' => '+1.5']))->sharpening);
     }
 
     #[Group('xmp')]
@@ -251,7 +275,7 @@ class LightroomEditTest extends TestCase
     {
         $edit = new LightroomEdit(['ToneCurvePV2012' => ['0, 0', 'oops', '1, 2, 3', ['crs:X' => '1'], '-1, 5', '255, 255']]);
 
-        $this->assertSame([LightroomEdit::CHANNEL_MASTER => [[0, 0], [255, 255]]], $edit->toneCurves);
+        $this->assertEquals(new ToneCurves(master: self::points([0, 0], [255, 255])), $edit->toneCurves);
         $this->assertNull((new LightroomEdit(['ToneCurvePV2012' => ['oops']]))->toneCurves);
     }
 
@@ -337,11 +361,8 @@ class LightroomEditTest extends TestCase
         $this->assertSame('As Shot', $edit->whiteBalance);
         $this->assertSame(0.2, $edit->exposure);
         $this->assertSame(0, $edit->texture);
-        $this->assertSame(50, ($edit->colorGrading ?? [])['blending'] ?? null);
-        $this->assertSame(
-            ['top' => 0.0, 'left' => 0.0, 'bottom' => 0.847866, 'right' => 0.847866, 'angle' => 0.0],
-            $edit->crop
-        );
+        $this->assertSame(50, $edit->colorGrading?->blending);
+        $this->assertEquals(new Crop(top: 0.0, left: 0.0, bottom: 0.847866, right: 0.847866, angle: 0.0), $edit->crop);
         $this->assertTrue($edit->hasLocalAdjustments);
     }
 
