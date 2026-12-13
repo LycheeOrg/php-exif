@@ -15,7 +15,7 @@ use function Safe\preg_match;
  * @category    PHPExif
  * @package     Mapper
  */
-class FFprobe extends AbstractMapper
+final class FFprobe extends AbstractMapper
 {
     public const HEIGHT           = 'height';
     public const WIDTH            = 'width';
@@ -46,7 +46,7 @@ class FFprobe extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected $map = [
+    private array $map = [
         self::HEIGHT           => Exif::HEIGHT,
         self::WIDTH            => Exif::WIDTH,
         self::DATETIMEORIGINAL => Exif::CREATION_DATE,
@@ -74,10 +74,8 @@ class FFprobe extends AbstractMapper
 
     /**
      * A list of section names
-     *
-     * @var array
      */
-    protected $sections = [
+    private array $sections = [
         self::SECTION_TAGS
     ];
 
@@ -208,7 +206,7 @@ class FFprobe extends AbstractMapper
     /**
      * Determines if given field is a section
      */
-    protected function isSection(string $field): bool
+    private function isSection(string $field): bool
     {
         return (in_array($field, $this->sections, true));
     }
@@ -218,7 +216,7 @@ class FFprobe extends AbstractMapper
      * in a case insensitive way for its first letter.
      * Also update $field to keep it valid against the known fields.
      */
-    protected function isFieldKnown(string &$field): bool
+    private function isFieldKnown(string &$field): bool
     {
         $lcfField = lcfirst($field);
         if (array_key_exists($lcfField, $this->map)) {
@@ -242,7 +240,7 @@ class FFprobe extends AbstractMapper
      *
      * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(mixed $rational): float|false
+    private function normalizeComponent(mixed $rational): float|false
     {
         $rational = $this->normalizeString($rational);
         if ($rational === null) {

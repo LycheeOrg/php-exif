@@ -17,7 +17,7 @@ use function Safe\preg_split;
  * @category    PHPExif
  * @package     Mapper
  */
-class ImageMagick extends AbstractMapper
+final class ImageMagick extends AbstractMapper
 {
     public const APERTURE                 = 'exif:FNumber';
     public const ARTIST                   = 'exif:Artist';
@@ -79,7 +79,7 @@ class ImageMagick extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = [
+    private array $map = [
         self::APERTURE                 => Exif::APERTURE,
         self::ARTIST                   => Exif::AUTHOR,
         self::COLORSPACE               => Exif::COLORSPACE,
@@ -320,7 +320,7 @@ class ImageMagick extends AbstractMapper
      *
      * @return float|false
      */
-    protected function extractGPSCoordinates(mixed $coordinates): float|false
+    private function extractGPSCoordinates(mixed $coordinates): float|false
     {
         if (is_numeric($coordinates)) {
             return ((float) $coordinates);
@@ -349,7 +349,7 @@ class ImageMagick extends AbstractMapper
      *
      * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(mixed $rational): float|false
+    private function normalizeComponent(mixed $rational): float|false
     {
         $rational = $this->normalizeString($rational);
         if ($rational === null) {

@@ -17,7 +17,7 @@ use function Safe\preg_replace;
  * @category    PHPExif
  * @package     Mapper
  */
-class Xmp extends AbstractMapper
+final class Xmp extends AbstractMapper
 {
     public const TITLE                        = 'dc:title';
     public const DESCRIPTION                  = 'dc:description';
@@ -86,7 +86,7 @@ class Xmp extends AbstractMapper
      *
      * @var array<string, list<string>>
      */
-    protected array $map = [
+    private array $map = [
         XmpFields::TITLE                        => [self::TITLE],
         XmpFields::DESCRIPTION                  => [self::DESCRIPTION],
         XmpFields::KEYWORDS                     => [self::SUBJECT],
@@ -161,7 +161,7 @@ class Xmp extends AbstractMapper
      * @param array  $data     every property, for values that depend on another one
      * @return mixed null if the value is not valid for its field
      */
-    protected function normalize(string $property, mixed $value, array $data): mixed
+    private function normalize(string $property, mixed $value, array $data): mixed
     {
         return match ($property) {
             self::SUBJECT, self::HIERARCHICALSUBJECT => $this->normalizeList($value),
@@ -193,7 +193,7 @@ class Xmp extends AbstractMapper
      *
      * @return string|null null if there is no text
      */
-    protected function normalizeText(mixed $value): ?string
+    private function normalizeText(mixed $value): ?string
     {
         $value = $this->unqualified($value);
         if (is_array($value)) {
@@ -212,7 +212,7 @@ class Xmp extends AbstractMapper
      * @param mixed $value an rdf:Bag or rdf:Seq, or a single value
      * @return list<string>|null null if there is no item
      */
-    protected function normalizeList(mixed $value): ?array
+    private function normalizeList(mixed $value): ?array
     {
         $value = $this->unqualified($value);
         $value = is_array($value) ? array_map($this->unqualified(...), $value) : $value;
@@ -243,7 +243,7 @@ class Xmp extends AbstractMapper
      * @param mixed $value the rdf:Seq of dc:creator
      * @return string|null the creators, comma-separated
      */
-    protected function normalizeCreators(mixed $value): ?string
+    private function normalizeCreators(mixed $value): ?string
     {
         $creators = $this->normalizeList($value);
 
@@ -253,7 +253,7 @@ class Xmp extends AbstractMapper
     /**
      * @return int|null null if not a number from -1 (rejected) to 5
      */
-    protected function normalizeRating(mixed $value): ?int
+    private function normalizeRating(mixed $value): ?int
     {
         $value = $this->normalizeText($value);
         if ($value === null || !is_numeric($value)) {
@@ -273,7 +273,7 @@ class Xmp extends AbstractMapper
      *
      * @return DateTime|null null if not a valid date
      */
-    protected function normalizeDate(mixed $value): ?DateTime
+    private function normalizeDate(mixed $value): ?DateTime
     {
         $value = $this->normalizeText($value);
         if ($value === null) {
@@ -307,7 +307,7 @@ class Xmp extends AbstractMapper
      * @return float|null signed decimal degrees; null if out of range,
      *                    or minutes or seconds are 60 or more
      */
-    protected function normalizeCoordinate(mixed $value, string $positive, string $negative, int $limit): ?float
+    private function normalizeCoordinate(mixed $value, string $positive, string $negative, int $limit): ?float
     {
         $value = $this->normalizeText($value);
         if ($value === null) {
@@ -336,7 +336,7 @@ class Xmp extends AbstractMapper
      * @param mixed $value     a rational, in meters
      * @param mixed $reference exif:GPSAltitudeRef: 1 for below sea level
      */
-    protected function normalizeAltitude(mixed $value, mixed $reference): ?float
+    private function normalizeAltitude(mixed $value, mixed $reference): ?float
     {
         $altitude = $this->normalizeRational($this->normalizeText($value));
         if ($altitude === null) {
@@ -346,14 +346,14 @@ class Xmp extends AbstractMapper
         return $this->normalizeText($reference) === '1' ? -$altitude : $altitude;
     }
 
-    protected function normalizeAperture(mixed $value): ?string
+    private function normalizeAperture(mixed $value): ?string
     {
         $fNumber = $this->normalizeRational($this->normalizeText($value));
 
         return $fNumber === null || $fNumber <= 0 ? null : sprintf('f/%01.1f', $fNumber);
     }
 
-    protected function normalizeExposureTime(mixed $value): ?string
+    private function normalizeExposureTime(mixed $value): ?string
     {
         $seconds = $this->normalizeRational($this->normalizeText($value));
         // An exposure so short that its reciprocal is no integer could not be printed "1/n".
@@ -367,21 +367,21 @@ class Xmp extends AbstractMapper
     /**
      * @param mixed $value an rdf:Seq of which the first item is the ISO speed, or the speed itself
      */
-    protected function normalizeIso(mixed $value): ?string
+    private function normalizeIso(mixed $value): ?string
     {
         $iso = $this->normalizeText(is_array($value) ? reset($value) : $value);
 
         return $iso !== null && ctype_digit($iso) ? $iso : null;
     }
 
-    protected function normalizeFocalLength(mixed $value): ?string
+    private function normalizeFocalLength(mixed $value): ?string
     {
         $focalLength = $this->normalizeRational($this->normalizeText($value));
 
         return $focalLength === null || $focalLength <= 0 ? null : (string) round($focalLength, 2);
     }
 
-    protected function normalizeProjectionType(mixed $value): ?string
+    private function normalizeProjectionType(mixed $value): ?string
     {
         $projection = $this->normalizeText($value);
 

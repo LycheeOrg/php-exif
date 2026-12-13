@@ -16,7 +16,7 @@ use function Safe\preg_replace;
  * @category    PHPExif
  * @package     Mapper
  */
-class Native extends AbstractMapper
+final class Native extends AbstractMapper
 {
     public const APERTUREFNUMBER  = 'ApertureFNumber';
     public const ARTIST           = 'Artist';
@@ -75,7 +75,7 @@ class Native extends AbstractMapper
     /**
      * A list of section names
      */
-    protected array $sections = [
+    private array $sections = [
         self::SECTION_FILE,
         self::SECTION_COMPUTED,
         self::SECTION_IFD0,
@@ -92,7 +92,7 @@ class Native extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = [
+    private array $map = [
         self::APERTUREFNUMBER  => Exif::APERTURE,
         self::FOCUSDISTANCE    => Exif::FOCAL_DISTANCE,
         self::HEIGHT           => Exif::HEIGHT,
@@ -304,7 +304,7 @@ class Native extends AbstractMapper
     /**
      * Determines if given field is a section
      */
-    protected function isSection(string $field): bool
+    private function isSection(string $field): bool
     {
         return (in_array($field, $this->sections, true));
     }
@@ -314,7 +314,7 @@ class Native extends AbstractMapper
      * in a case insensitive way for its first letter.
      * Also update $field to keep it valid against the known fields.
      */
-    protected function isFieldKnown(string &$field): bool
+    private function isFieldKnown(string &$field): bool
     {
         $lcfField = lcfirst($field);
         if (array_key_exists($lcfField, $this->map)) {
@@ -338,7 +338,7 @@ class Native extends AbstractMapper
      *
      * @return float|false
      */
-    protected function extractGPSCoordinate(array $coordinate, string $ref): float|false
+    private function extractGPSCoordinate(array $coordinate, string $ref): float|false
     {
         $degrees = count($coordinate) > 0 ? $this->normalizeComponent($coordinate[0]) : 0;
         $minutes = count($coordinate) > 1 ? $this->normalizeComponent($coordinate[1]) : 0;
@@ -355,7 +355,7 @@ class Native extends AbstractMapper
      *
      * @return float|false false if the value is not a number or a valid rational
      */
-    protected function normalizeComponent(mixed $rational): float|false
+    private function normalizeComponent(mixed $rational): float|false
     {
         $rational = $this->normalizeString($rational);
         if ($rational === null) {

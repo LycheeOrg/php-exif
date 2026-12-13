@@ -25,7 +25,7 @@ use function Safe\preg_replace;
  * @category    PHPExif
  * @package     Mapper
  */
-class Exiftool extends AbstractMapper
+final class Exiftool extends AbstractMapper
 {
     public const APERTURE                 = 'Composite:Aperture';
     public const APPROXIMATEFOCUSDISTANCE = 'XMP-aux:ApproximateFocusDistance';
@@ -131,7 +131,7 @@ class Exiftool extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = [
+    private array $map = [
         self::APERTURE                 => Exif::APERTURE,
         self::ARTIST                   => Exif::AUTHOR,
         self::MODEL                    => Exif::CAMERA,
@@ -228,7 +228,7 @@ class Exiftool extends AbstractMapper
      *
      * @var list<string>
      */
-    protected array $whiteBalanceTemperatureTags = [
+    private array $whiteBalanceTemperatureTags = [
         self::WHITEBALANCETEMPERATURE_CANON_ASSHOT,
         self::WHITEBALANCETEMPERATURE_APPLE,
         self::WHITEBALANCETEMPERATURE_SONY,
@@ -239,7 +239,7 @@ class Exiftool extends AbstractMapper
         self::WHITEBALANCETEMPERATURE_LIGHTROOM,
     ];
 
-    protected bool $numeric = true;
+    private bool $numeric = true;
 
     /**
      * Mutator method for the numeric property
@@ -532,7 +532,7 @@ class Exiftool extends AbstractMapper
      * this drops Sony's 0 ("Auto") and 0xffffffff ("n/a"), and the text
      * exiftool prints for them without -n.
      */
-    protected function extractWhiteBalanceTemperature(array $data): ?int
+    private function extractWhiteBalanceTemperature(array $data): ?int
     {
         foreach ($this->whiteBalanceTemperatureTags as $tag) {
             if (!array_key_exists($tag, $data)) {
@@ -554,7 +554,7 @@ class Exiftool extends AbstractMapper
      *
      * @return float|false
      */
-    protected function extractGPSCoordinates(mixed $coordinates): float|false
+    private function extractGPSCoordinates(mixed $coordinates): float|false
     {
         if (is_numeric($coordinates) || ($this->numeric && is_string($coordinates))) {
             return round(floatval($coordinates), self::ROUNDING_PRECISION);

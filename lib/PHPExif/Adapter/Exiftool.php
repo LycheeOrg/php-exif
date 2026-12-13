@@ -24,17 +24,17 @@ use function Safe\rewind;
  * @category    PHPExif
  * @package     Reader
  */
-class Exiftool extends AbstractAdapter
+final class Exiftool extends AbstractAdapter
 {
     public const TOOL_NAME = 'exiftool';
 
     /**
      * Path to the exiftool binary
      */
-    protected string $toolPath = '';
-    protected bool $numeric = true;
+    private string $toolPath;
+    private bool $numeric = true;
     /** @var array<string, string> charset per metadata type, eg. ["exif" => "UTF-8"] */
-    protected array $encoding = [];
+    private array $encoding = [];
     protected string $mapperClass = MapperExiftool::class;
 
     /**
@@ -135,9 +135,6 @@ class Exiftool extends AbstractAdapter
                 $encoding .= escapeshellarg($key).'='.escapeshellarg($value);
             }
         }
-        /**
-         * @var string
-         */
         $result = $this->getCliOutput(
             sprintf(
                 '%1$s%3$s -j -a -G1 %5$s -c %4$s %2$s',
@@ -194,10 +191,9 @@ class Exiftool extends AbstractAdapter
      * Should the command fail, or write to its standard error, its exit code
      * and error output are logged as a warning.
      *
-     * @return string|false
      * @throws PhpExifReaderException If the command can't be executed
      */
-    protected function getCliOutput(string $command): string|false
+    private function getCliOutput(string $command): string
     {
         // The error output goes to a temporary file rather than a pipe: a pipe
         // left unread while the output is read would block exiftool once full.
