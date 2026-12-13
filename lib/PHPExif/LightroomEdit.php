@@ -10,10 +10,14 @@ use PHPExif\LightroomEdit\GrayMixer;
 use PHPExif\LightroomEdit\Hsl;
 use PHPExif\LightroomEdit\HslAdjustment;
 use PHPExif\LightroomEdit\LensCorrections;
+use PHPExif\LightroomEdit\LocalAdjustments;
+use PHPExif\LightroomEdit\LocalCorrection;
 use PHPExif\LightroomEdit\Look;
+use PHPExif\LightroomEdit\Mask;
 use PHPExif\LightroomEdit\NoiseReduction;
 use PHPExif\LightroomEdit\ParametricCurve;
 use PHPExif\LightroomEdit\Sharpening;
+use PHPExif\LightroomEdit\Spot;
 use PHPExif\LightroomEdit\ToneCurvePoint;
 use PHPExif\LightroomEdit\ToneCurves;
 use PHPExif\LightroomEdit\Transform;
@@ -96,16 +100,6 @@ final readonly class LightroomEdit
      * numbers: versions, digests, identifiers, names.
      */
     private const TEXT_SETTING = '/(Version|Digest|UUID|ID|Name|Filename)$/';
-
-    private const LOCAL_ADJUSTMENTS = [
-        'PaintBasedCorrections',
-        'GradientBasedCorrections',
-        'CircularGradientBasedCorrections',
-        'MaskGroupBasedCorrections',
-        'RetouchAreas',
-        // Spot removal of Lightroom 4 to 7, before RetouchAreas
-        'RetouchInfo',
-    ];
 
     /**
      * Every setting, keyed by local name, structure fields included, with
@@ -221,10 +215,10 @@ final readonly class LightroomEdit
 
     public ?Crop $crop;
 
-    /**
-     * Whether the edit has local adjustments: masks, brushes, gradients or
-     * spot removal (see $settings for their details)
-     */
+    /** Local adjustments: masks, brushes, gradients and spot removal; null if there is none */
+    public ?LocalAdjustments $localAdjustments;
+
+    /** Whether the edit has local adjustments, i.e. whether $localAdjustments is not null */
     public bool $hasLocalAdjustments;
 
     /**
@@ -365,7 +359,8 @@ final readonly class LightroomEdit
             blueSaturation: $this->int('BlueSaturation'),
         ));
         $this->crop = $this->readCrop();
-        $this->hasLocalAdjustments = $this->readHasLocalAdjustments();
+        $this->localAdjustments = $this->readLocalAdjustments();
+        $this->hasLocalAdjustments = $this->localAdjustments !== null;
     }
 
     /**
@@ -388,12 +383,12 @@ final readonly class LightroomEdit
     /**
      * @template T of object
      * @param T $values
-     * @return T|null null if none of its properties has a value
+     * @return T|null null if none of its properties has a value (null or an empty list)
      */
     private static function unlessEmpty(object $values): ?object
     {
         foreach (get_object_vars($values) as $value) {
-            if ($value !== null) {
+            if ($value !== null && $value !== []) {
                 return $values;
             }
         }
@@ -457,16 +452,148 @@ final readonly class LightroomEdit
         return new Crop(top: $top, left: $left, bottom: $bottom, right: $right, angle: $angle);
     }
 
-    private function readHasLocalAdjustments(): bool
+    private function readLocalAdjustments(): ?LocalAdjustments
     {
-        foreach (self::LOCAL_ADJUSTMENTS as $setting) {
-            $value = $this->rawSettings[$setting] ?? null;
-            if (is_array($value) && $value !== []) {
-                return true;
-            }
+        return self::unlessEmpty(new LocalAdjustments(
+            maskGroups: self::corrections($this->rawSettings[self::MASK_GROUPS] ?? null),
+            brushes: self::corrections($this->rawSettings['PaintBasedCorrections'] ?? null),
+            linearGradients: self::corrections($this->rawSettings['GradientBasedCorrections'] ?? null),
+            radialGradients: self::corrections($this->rawSettings['CircularGradientBasedCorrections'] ?? null),
+            spots: [
+                ...self::retouchAreas($this->rawSettings['RetouchAreas'] ?? null),
+                ...self::retouchInfo($this->rawSettings['RetouchInfo'] ?? null),
+            ],
+        ));
+    }
+
+    /**
+     * @param mixed $value an rdf:Seq of crs correction structures
+     * @return list<LocalCorrection>
+     */
+    private static function corrections(mixed $value): array
+    {
+        $corrections = [];
+        foreach (self::structures($value) as $correction) {
+            $field = static fn (string $name): mixed => $correction[self::PREFIX . ':' . $name] ?? null;
+            $corrections[] = new LocalCorrection(
+                name: self::toText($field('CorrectionName')),
+                active: self::toBool($field('CorrectionActive')),
+                amount: self::toFloat($field('CorrectionAmount')),
+                exposure: self::toFloat($field('LocalExposure2012')),
+                contrast: self::toFloat($field('LocalContrast2012')),
+                highlights: self::toFloat($field('LocalHighlights2012')),
+                shadows: self::toFloat($field('LocalShadows2012')),
+                whites: self::toFloat($field('LocalWhites2012')),
+                blacks: self::toFloat($field('LocalBlacks2012')),
+                clarity: self::toFloat($field('LocalClarity2012')),
+                dehaze: self::toFloat($field('LocalDehaze')),
+                texture: self::toFloat($field('LocalTexture')),
+                saturation: self::toFloat($field('LocalSaturation')),
+                hue: self::toFloat($field('LocalHue')),
+                sharpness: self::toFloat($field('LocalSharpness')),
+                noise: self::toFloat($field('LocalLuminanceNoise')),
+                moire: self::toFloat($field('LocalMoire')),
+                defringe: self::toFloat($field('LocalDefringe')),
+                temperature: self::toFloat($field('LocalTemperature')),
+                tint: self::toFloat($field('LocalTint')),
+                toningHue: self::toFloat($field('LocalToningHue')),
+                toningSaturation: self::toFloat($field('LocalToningSaturation')),
+                masks: self::masks($field('CorrectionMasks')),
+            );
         }
 
-        return false;
+        return $corrections;
+    }
+
+    /**
+     * @param mixed $value an rdf:Seq of crs mask structures
+     * @return list<Mask>
+     */
+    private static function masks(mixed $value): array
+    {
+        $masks = [];
+        foreach (self::structures($value) as $mask) {
+            $field = static fn (string $name): mixed => $mask[self::PREFIX . ':' . $name] ?? null;
+            $masks[] = new Mask(
+                type: self::toText($field('What')),
+                name: self::toText($field('MaskName')),
+                active: self::toBool($field('MaskActive')),
+                inverted: self::toBool($field('MaskInverted')),
+                blendMode: self::toInt($field('MaskBlendMode')),
+                subType: self::toText($field('MaskSubType')),
+                subCategoryId: self::toText($field('MaskSubCategoryID')),
+                value: self::toFloat($field('MaskValue')),
+                masks: self::masks($field('Masks')),
+            );
+        }
+
+        return $masks;
+    }
+
+    /**
+     * The spots of Lightroom 8 and later.
+     *
+     * @param mixed $value the rdf:Seq of crs:RetouchAreas
+     * @return list<Spot>
+     */
+    private static function retouchAreas(mixed $value): array
+    {
+        $spots = [];
+        foreach (self::structures($value) as $area) {
+            $field = static fn (string $name): mixed => $area[self::PREFIX . ':' . $name] ?? null;
+            $spots[] = new Spot(
+                type: self::toText($field('SpotType')),
+                sourceState: self::toText($field('SourceState')),
+                opacity: self::toFloat($field('Opacity')),
+                feather: self::toFloat($field('Feather')),
+                masks: self::masks($field('Masks')),
+            );
+        }
+
+        return $spots;
+    }
+
+    /**
+     * The spots of Lightroom 4 to 7, each written as a text:
+     * "centerX = 0.5, centerY = 0.5, radius = 0.012, …, spotType = heal".
+     *
+     * @param mixed $value the rdf:Seq of crs:RetouchInfo
+     * @return list<Spot>
+     */
+    private static function retouchInfo(mixed $value): array
+    {
+        $spots = [];
+        foreach (is_array($value) ? $value : [] as $spot) {
+            $fields = [];
+            foreach (is_string($spot) ? explode(',', $spot) : [] as $pair) {
+                $parts = explode('=', $pair, 2);
+                if (count($parts) === 2) {
+                    $fields[trim($parts[0])] = trim($parts[1]);
+                }
+            }
+            if ($fields === []) {
+                continue;
+            }
+            $spots[] = new Spot(
+                type: self::toText($fields['spotType'] ?? null),
+                sourceState: self::toText($fields['sourceState'] ?? null),
+                centerX: self::toFloat($fields['centerX'] ?? null),
+                centerY: self::toFloat($fields['centerY'] ?? null),
+                radius: self::toFloat($fields['radius'] ?? null),
+                sourceX: self::toFloat($fields['sourceX'] ?? null),
+                sourceY: self::toFloat($fields['sourceY'] ?? null),
+            );
+        }
+
+        return $spots;
+    }
+
+    /**
+     * @return list<array<array-key, mixed>> the items of an rdf:Seq that are structures
+     */
+    private static function structures(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
     }
 
     /**
@@ -640,7 +767,26 @@ final readonly class LightroomEdit
 
     private function text(string $setting): ?string
     {
-        $value = $this->rawSettings[$setting] ?? null;
+        return self::toText($this->rawSettings[$setting] ?? null);
+    }
+
+    private function int(string $setting): ?int
+    {
+        return self::toInt($this->rawSettings[$setting] ?? null);
+    }
+
+    private function float(string $setting): ?float
+    {
+        return self::toFloat($this->rawSettings[$setting] ?? null);
+    }
+
+    private function bool(string $setting): ?bool
+    {
+        return self::toBool($this->rawSettings[$setting] ?? null);
+    }
+
+    private static function toText(mixed $value): ?string
+    {
         if (!is_string($value) || trim($value) === '') {
             return null;
         }
@@ -648,9 +794,8 @@ final readonly class LightroomEdit
         return trim($value);
     }
 
-    private function number(string $setting): int|float|null
+    private static function toNumber(mixed $value): int|float|null
     {
-        $value = $this->rawSettings[$setting] ?? null;
         if (!is_string($value) || !is_numeric(trim($value))) {
             return null;
         }
@@ -659,16 +804,16 @@ final readonly class LightroomEdit
         return is_int($value) || is_float($value) ? $value : null;
     }
 
-    private function int(string $setting): ?int
+    private static function toInt(mixed $value): ?int
     {
-        $value = $this->number($setting);
+        $value = self::toNumber($value);
 
         return $value === null ? null : (int) round($value);
     }
 
-    private function float(string $setting): ?float
+    private static function toFloat(mixed $value): ?float
     {
-        $value = $this->number($setting);
+        $value = self::toNumber($value);
 
         return $value === null ? null : (float) $value;
     }
@@ -676,9 +821,8 @@ final readonly class LightroomEdit
     /**
      * A boolean written as True/False, or as 1/0.
      */
-    private function bool(string $setting): ?bool
+    private static function toBool(mixed $value): ?bool
     {
-        $value = $this->rawSettings[$setting] ?? null;
         if (!is_string($value)) {
             return null;
         }

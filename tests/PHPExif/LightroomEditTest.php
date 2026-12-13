@@ -8,10 +8,14 @@ use PHPExif\LightroomEdit\Grain;
 use PHPExif\LightroomEdit\GrayMixer;
 use PHPExif\LightroomEdit\HslAdjustment;
 use PHPExif\LightroomEdit\LensCorrections;
+use PHPExif\LightroomEdit\LocalAdjustments;
+use PHPExif\LightroomEdit\LocalCorrection;
 use PHPExif\LightroomEdit\Look;
+use PHPExif\LightroomEdit\Mask;
 use PHPExif\LightroomEdit\NoiseReduction;
 use PHPExif\LightroomEdit\ParametricCurve;
 use PHPExif\LightroomEdit\Sharpening;
+use PHPExif\LightroomEdit\Spot;
 use PHPExif\LightroomEdit\ToneCurvePoint;
 use PHPExif\LightroomEdit\ToneCurves;
 use PHPExif\LightroomEdit\Transform;
@@ -209,6 +213,7 @@ class LightroomEditTest extends TestCase
             offsetY: 0.0,
         ), $this->edit->transform);
         $this->assertNull($this->edit->crop);
+        $this->assertNull($this->edit->localAdjustments);
         $this->assertFalse($this->edit->hasLocalAdjustments);
     }
 
@@ -254,6 +259,125 @@ class LightroomEditTest extends TestCase
     {
         $this->assertTrue((new LightroomEdit(['RetouchInfo' => ['centerX = 0.5, centerY = 0.5']]))->hasLocalAdjustments);
         $this->assertFalse((new LightroomEdit(['RetouchInfo' => []]))->hasLocalAdjustments);
+        $this->assertFalse((new LightroomEdit(['RetouchInfo' => ['not a spot']]))->hasLocalAdjustments);
+    }
+
+    #[Group('xmp')]
+    public function testMaskingPanelOfCurrentLightroom(): void
+    {
+        $this->assertEquals(new LocalAdjustments(maskGroups: [new LocalCorrection(
+            name: 'Darken Background',
+            active: true,
+            amount: 1.0,
+            exposure: -0.125,
+            contrast: 0.0,
+            highlights: 0.0,
+            shadows: 0.0,
+            whites: 0.0,
+            blacks: 0.0,
+            clarity: 0.0,
+            dehaze: 0.0,
+            texture: 0.0,
+            saturation: 0.0,
+            hue: 0.0,
+            sharpness: 0.0,
+            noise: 0.0,
+            moire: 0.0,
+            defringe: 0.0,
+            temperature: 0.0,
+            tint: 0.0,
+            toningHue: 240.0,
+            toningSaturation: 0.0,
+            masks: [new Mask(
+                type: 'Mask/Image',
+                name: 'Background 1',
+                active: true,
+                inverted: false,
+                blendMode: 0,
+                subType: '0',
+                subCategoryId: '22',
+                value: 1.0,
+            )],
+        )]), self::edit('lightroom-15.jpg')->localAdjustments);
+    }
+
+    #[Group('xmp')]
+    public function testSpotRemovalOfLightroom4To7(): void
+    {
+        $spots = self::edit('extended.jpg')->localAdjustments?->spots ?? [];
+
+        $this->assertCount(600, $spots);
+        $this->assertEquals(new Spot(
+            type: 'heal',
+            sourceState: 'sourceAutoComputed',
+            centerX: 0.0,
+            centerY: 1.0,
+            radius: 0.012,
+            sourceX: 0.5,
+            sourceY: 0.5,
+        ), $spots[0]);
+    }
+
+    #[Group('xmp')]
+    public function testLocalAdjustmentsOfEveryKind(): void
+    {
+        $edit = new LightroomEdit([
+            'PaintBasedCorrections' => [[
+                'crs:What' => 'Correction',
+                'crs:CorrectionAmount' => '0.5',
+                'crs:CorrectionActive' => 'True',
+                'crs:LocalExposure2012' => '+0.400000',
+                'crs:CorrectionMasks' => [['crs:What' => 'Mask/Paint', 'crs:MaskValue' => '1', 'crs:Dabs' => ['d 0.5 0.5']]],
+            ], 'not a correction'],
+            'GradientBasedCorrections' => [[
+                'crs:LocalContrast2012' => '-0.25',
+                'crs:CorrectionMasks' => [['crs:What' => 'Mask/Gradient', 'crs:ZeroX' => '0.5']],
+            ]],
+            'CircularGradientBasedCorrections' => [[
+                'crs:LocalTemperature' => '12',
+                'crs:CorrectionMasks' => [[
+                    'crs:What' => 'Mask/CircularGradient',
+                    'crs:MaskInverted' => 'true',
+                    'crs:MaskBlendMode' => '1',
+                    'crs:Masks' => [['crs:What' => 'Mask/Paint']],
+                ]],
+            ]],
+            'RetouchAreas' => [[
+                'crs:SpotType' => 'clone',
+                'crs:SourceState' => 'sourceSetExplicitly',
+                'crs:Opacity' => '0.8',
+                'crs:Feather' => '0.3',
+                'crs:Masks' => [['crs:What' => 'Mask/Ellipse']],
+            ]],
+            'RetouchInfo' => ['centerX = 0.25, radius = 0.05, spotType = heal', 'not a spot', ['crs:X' => '1']],
+        ]);
+
+        $this->assertEquals(new LocalAdjustments(
+            brushes: [new LocalCorrection(
+                active: true,
+                amount: 0.5,
+                exposure: 0.4,
+                masks: [new Mask(type: 'Mask/Paint', value: 1.0)],
+            )],
+            linearGradients: [new LocalCorrection(contrast: -0.25, masks: [new Mask(type: 'Mask/Gradient')])],
+            radialGradients: [new LocalCorrection(temperature: 12.0, masks: [new Mask(
+                type: 'Mask/CircularGradient',
+                inverted: true,
+                blendMode: 1,
+                masks: [new Mask(type: 'Mask/Paint')],
+            )])],
+            spots: [
+                new Spot(
+                    type: 'clone',
+                    sourceState: 'sourceSetExplicitly',
+                    opacity: 0.8,
+                    feather: 0.3,
+                    masks: [new Mask(type: 'Mask/Ellipse')],
+                ),
+                new Spot(type: 'heal', centerX: 0.25, radius: 0.05),
+            ],
+        ), $edit->localAdjustments);
+        $this->assertTrue($edit->hasLocalAdjustments);
     }
 
     #[Group('xmp')]

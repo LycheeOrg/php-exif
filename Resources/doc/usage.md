@@ -207,16 +207,25 @@ $edit->toneCurves->master;      // [ToneCurvePoint(input: 0, output: 27), …, T
 $edit->hsl->red->saturation;    // -21
 $edit->colorGrading->shadowHue; // 194
 $edit->crop->bottom;            // 0.85 (top, left, bottom, right and angle)
-$edit->hasLocalAdjustments;     // masks, brushes, gradients, spot removal
+
+$local = $edit->localAdjustments; // masks, brushes, gradients, spot removal; null if none
+$local->maskGroups[0]->name;    // "Darken Background"
+$local->maskGroups[0]->exposure; // -0.125
+$local->maskGroups[0]->masks[0]->type; // "Mask/Image", an AI mask
+$local->spots;                  // [Spot(type: "heal", …), …]
 
 $edit->settings;                // every setting, typed: ["Exposure2012" => 0.47, "HasCrop" => true, …]
 $edit->rawSettings;             // every setting, as written: ["Exposure2012" => "+0.47", …]
 ```
 
-Groups of settings, like the crop, the HSL adjustments or the tone curves, are
-objects of the `\PHPExif\LightroomEdit` namespace (`Crop`, `Hsl`,
-`ToneCurves`…). Such an object is null when the photo has none of its
-settings, and one of its properties is null when the photo lacks that setting.
+Groups of settings, like the crop, the HSL adjustments, the tone curves or
+the local adjustments, are objects of the `\PHPExif\LightroomEdit` namespace
+(`Crop`, `Hsl`, `ToneCurves`, `LocalAdjustments`…). Such an object is null when
+the photo has none of its settings, and one of its properties is null when the
+photo lacks that setting. The local adjustments are listed by tool: masks of
+the masking panel (Lightroom 11 and later), brushes, linear and radial
+gradients, and spots; the shape of their masks (brush dabs, gradient
+positions…) is left in `$edit->settings`.
 
 The edit can be saved as a develop preset to import into Lightroom or
 Camera Raw. AI masks (subject, sky, background, people…) are kept, like in
