@@ -60,7 +60,7 @@ class Native extends AbstractAdapter
      *
      * @var array<string, string>
      */
-    protected array $iptcMapping = array(
+    protected array $iptcMapping = [
         'title'       => '2#005',
         'keywords'    => '2#025',
         'copyright'   => '2#116',
@@ -73,7 +73,7 @@ class Native extends AbstractAdapter
         'sublocation' => '2#092',
         'state'       => '2#095',
         'country'     => '2#101'
-    );
+    ];
 
 
     /**
@@ -102,7 +102,6 @@ class Native extends AbstractAdapter
     /**
      * Adds an EXIF section to the list
      *
-     * @param string $section
      * @return \PHPExif\Adapter\Native Current instance for chaining
      */
     public function addRequiredSection(string $section): Native
@@ -117,7 +116,6 @@ class Native extends AbstractAdapter
     /**
      * Define if the thumbnail should be included into the EXIF data or not
      *
-     * @param boolean $value
      * @return \PHPExif\Adapter\Native Current instance for chaining
      */
     public function setIncludeThumbnail(bool $value): Native
@@ -129,8 +127,6 @@ class Native extends AbstractAdapter
 
     /**
      * Returns if the thumbnail should be included into the EXIF data or not
-     *
-     * @return boolean
      */
     public function getIncludeThumbnail(): bool
     {
@@ -140,7 +136,6 @@ class Native extends AbstractAdapter
     /**
      * Define if the sections should be parsed as arrays
      *
-     * @param boolean $value
      * @return \PHPExif\Adapter\Native Current instance for chaining
      */
     public function setSectionsAsArrays(bool $value): Native
@@ -152,8 +147,6 @@ class Native extends AbstractAdapter
 
     /**
      * Returns if the sections should be parsed as arrays
-     *
-     * @return boolean
      */
     public function getSectionsAsArrays(): bool
     {
@@ -163,7 +156,6 @@ class Native extends AbstractAdapter
     /**
      * Reads & parses the EXIF data from given file
      *
-     * @param string $file
      * @return \PHPExif\Exif Instance of Exif object with data
      */
     public function getExifFromFile(string $file): Exif
@@ -208,7 +200,7 @@ class Native extends AbstractAdapter
             $data['MimeType'] = $mimeType;
         } else {
             $xmpData = $this->getIptcData($file);
-            $data = array_merge($data, array(self::SECTION_IPTC => $xmpData));
+            $data = array_merge($data, [self::SECTION_IPTC => $xmpData]);
         }
 
         if (!(array_key_exists('height', $data)) || !(array_key_exists('width', $data))) {
@@ -243,7 +235,6 @@ class Native extends AbstractAdapter
      * Returns an array of IPTC data
      *
      * @param string $file The file to read the IPTC data from
-     * @return array
      */
     public function getIptcData(string $file): array
     {

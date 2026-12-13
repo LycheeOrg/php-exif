@@ -72,9 +72,6 @@ class Exiftool extends AbstractAdapter
         return $this;
     }
 
-    /**
-     * @param boolean $numeric
-     */
     public function setNumeric(bool $numeric): void
     {
         $this->numeric = $numeric;
@@ -86,13 +83,13 @@ class Exiftool extends AbstractAdapter
      */
     public function setEncoding(array $encodings): void
     {
-        $possible_keys = array("exif", "iptc", "id3", "photoshop", "quicktime",);
-        $possible_values = array("UTF8", "cp65001", "UTF-8", "Thai", "cp874", "Latin", "cp1252",
+        $possible_keys = ["exif", "iptc", "id3", "photoshop", "quicktime",];
+        $possible_values = ["UTF8", "cp65001", "UTF-8", "Thai", "cp874", "Latin", "cp1252",
             "Latin1", "MacRoman", "cp10000", "Mac", "Roman", "Latin2", "cp1250", "MacLatin2",
             "cp10029", "Cyrillic", "cp1251", "Russian", "MacCyrillic", "cp10007", "Greek",
             "cp1253", "MacGreek", "cp10006", "Turkish", "cp1254", "MacTurkish", "cp10081",
             "Hebrew", "cp1255", "MacRomanian", "cp10010", "Arabic", "cp1256", "MacIceland",
-            "cp10079", "Baltic", "cp1257", "MacCroatian", "cp10082", "Vietnam", "cp1258",);
+            "cp10079", "Baltic", "cp1257", "MacCroatian", "cp10082", "Vietnam", "cp1258",];
         foreach ($encodings as $type => $encoding) {
             if (in_array($type, $possible_keys, true) && in_array($encoding, $possible_values, true)) {
                 $this->encoding[$type] = $encoding;
@@ -103,8 +100,6 @@ class Exiftool extends AbstractAdapter
     /**
      * Getter for the exiftool binary path
      * Lazy loads the "default" path
-     *
-     * @return string
      */
     public function getToolPath(): string
     {
@@ -124,7 +119,6 @@ class Exiftool extends AbstractAdapter
     /**
      * Reads & parses the EXIF data from given file
      *
-     * @param string $file
      * @return Exif Instance of Exif object with data
      * @throws PhpExifReaderException If the EXIF data could not be read
      */
@@ -158,7 +152,7 @@ class Exiftool extends AbstractAdapter
 
         try {
             $data = json_decode($result, true);
-        } catch (JsonException $e) {
+        } catch (JsonException) {
             // @codeCoverageIgnoreStart
             $data = false;
             // @codeCoverageIgnoreStart
@@ -193,17 +187,16 @@ class Exiftool extends AbstractAdapter
     /**
      * Returns the output from given cli command
      *
-     * @param string $command
      * @return string|false
      * @throws PhpExifReaderException If the command can't be executed
      */
     protected function getCliOutput(string $command): string|false
     {
-        $descriptorspec = array(
-            0 => array('pipe', 'r'),
-            1 => array('pipe', 'w'),
-            2 => array('pipe', 'a')
-        );
+        $descriptorspec = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'a']
+        ];
 
         // @phpstan-ignore-next-line This is properly handle below, no need for the Safe version.
         $process = proc_open($command, $descriptorspec, $pipes);

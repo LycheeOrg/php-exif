@@ -83,8 +83,6 @@ class FFprobe extends AbstractAdapter
     /**
      * Getter for the ffprobe binary path
      * Lazy loads the "default" path
-     *
-     * @return string
      */
     public function getToolPath(): string
     {
@@ -104,7 +102,6 @@ class FFprobe extends AbstractAdapter
     /**
      * Reads & parses the EXIF data from given file
      *
-     * @param string $file
      * @return \PHPExif\Exif Instance of Exif object with data
      */
     public function getExifFromFile(string $file): Exif
@@ -125,13 +122,13 @@ class FFprobe extends AbstractAdapter
         }
 
         // file is not a video -> wrong adapter
-        if (strpos($mimeType, 'video') !== 0) {
+        if (!str_starts_with($mimeType, 'video')) {
             throw new PhpExifReaderException('Could not read the video');
         }
 
-        $ffprobe = FFMpeg\FFProbe::create(array(
+        $ffprobe = FFMpeg\FFProbe::create([
                  'ffprobe.binaries' => $this->getToolPath(),
-             ));
+             ]);
 
 
         $video = $ffprobe->streams($file)->videos()->first();
@@ -145,7 +142,7 @@ class FFprobe extends AbstractAdapter
         $data_filename = basename($file);
         $data_filesize = filesize($file);
 
-        $additional_data = array('MimeType' => $mimeType, 'filesize' => $data_filesize, 'filename' => $data_filename);
+        $additional_data = ['MimeType' => $mimeType, 'filesize' => $data_filesize, 'filename' => $data_filename];
         $data = array_replace_recursive($stream, $format, $additional_data);
 
         // Force UTF8 encoding

@@ -28,7 +28,6 @@ class Reader implements ReaderInterface
     /**
      * Reader constructor
      *
-     * @param AdapterInterface $adapter
      * @param bool $xmpSidecar also read the XMP sidecar of the file (photo.jpg.xmp or photo.xmp)
      */
     public function __construct(
@@ -40,10 +39,7 @@ class Reader implements ReaderInterface
     /**
      * Factory for the reader
      *
-     * @param ReaderType $type
-     * @param string $path
      * @param bool $xmpSidecar also read the XMP sidecar of the file (photo.jpg.xmp or photo.xmp)
-     * @return Reader
      */
     public static function factory(ReaderType $type, string $path = '', bool $xmpSidecar = false): Reader
     {
@@ -71,7 +67,6 @@ class Reader implements ReaderInterface
      * Neither the motion photo nor the XMP can cost the EXIF data: should
      * reading them fail, the data is returned as the adapter read it.
      *
-     * @param string $file
      * @return Exif Instance of Exif object with data
      * @throws PhpExifReaderException If the EXIF data could not be read
      */

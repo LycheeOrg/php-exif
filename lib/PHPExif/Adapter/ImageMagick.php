@@ -30,7 +30,7 @@ class ImageMagick extends AbstractAdapter
      *
      * @var array<string, string>
      */
-    protected array $iptcMapping = array(
+    protected array $iptcMapping = [
         'iptc:title'       => '2#005',
         'iptc:keywords'    => '2#025',
         'iptc:copyright'   => '2#116',
@@ -43,12 +43,11 @@ class ImageMagick extends AbstractAdapter
         'iptc:sublocation' => '2#092',
         'iptc:state'       => '2#095',
         'iptc:country'     => '2#101'
-    );
+    ];
 
     /**
      * Reads & parses the EXIF data from given file
      *
-     * @param string $file
      * @return \PHPExif\Exif Instance of Exif object with data
      */
     public function getExifFromFile(string $file): Exif
@@ -99,7 +98,6 @@ class ImageMagick extends AbstractAdapter
      * Returns an array of IPTC data
      *
      * @param string $profile Raw IPTC data
-     * @return array
      */
     public function getIptcData(string $profile): array
     {

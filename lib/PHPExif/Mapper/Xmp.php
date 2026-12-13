@@ -86,7 +86,7 @@ class Xmp extends AbstractMapper
      *
      * @var array<string, list<string>>
      */
-    protected array $map = array(
+    protected array $map = [
         XmpFields::TITLE                        => [self::TITLE],
         XmpFields::DESCRIPTION                  => [self::DESCRIPTION],
         XmpFields::KEYWORDS                     => [self::SUBJECT],
@@ -123,14 +123,11 @@ class Xmp extends AbstractMapper
         XmpFields::CROPPEDAREATOPPIXELS         => [self::CROPPEDAREATOPPIXELS],
         XmpFields::CROPPEDAREAIMAGEWIDTHPIXELS  => [self::CROPPEDAREAIMAGEWIDTHPIXELS],
         XmpFields::CROPPEDAREAIMAGEHEIGHTPIXELS => [self::CROPPEDAREAIMAGEHEIGHTPIXELS],
-    );
+    ];
 
     /**
      * Maps the array of raw source data to the correct
      * fields for the \PHPExif\Xmp class
-     *
-     * @param array $data
-     * @return array
      */
     public function mapRawData(array $data): array
     {
@@ -194,7 +191,6 @@ class Xmp extends AbstractMapper
      * Normalize a text: a simple value or a language alternative,
      * of which the default ("x-default") or else the first language is taken.
      *
-     * @param mixed $value
      * @return string|null null if there is no text
      */
     protected function normalizeText(mixed $value): ?string
@@ -236,7 +232,6 @@ class Xmp extends AbstractMapper
      * The value of a property written with qualifiers: `rdf:value` holds it,
      * the other fields (`xmp:Label`…) qualify it.
      *
-     * @param mixed $value
      * @return mixed the value itself if it has no qualifier
      */
     private function unqualified(mixed $value): mixed
@@ -256,7 +251,6 @@ class Xmp extends AbstractMapper
     }
 
     /**
-     * @param mixed $value
      * @return int|null null if not a number from -1 (rejected) to 5
      */
     protected function normalizeRating(mixed $value): ?int
@@ -277,7 +271,6 @@ class Xmp extends AbstractMapper
      * The EXIF format ("2004:02:10 17:01:26"), which some writers
      * wrongly put in XMP, is accepted too.
      *
-     * @param mixed $value
      * @return DateTime|null null if not a valid date
      */
     protected function normalizeDate(mixed $value): ?DateTime

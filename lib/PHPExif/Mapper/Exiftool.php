@@ -131,7 +131,7 @@ class Exiftool extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = array(
+    protected array $map = [
         self::APERTURE                 => Exif::APERTURE,
         self::ARTIST                   => Exif::AUTHOR,
         self::MODEL                    => Exif::CAMERA,
@@ -221,14 +221,14 @@ class Exiftool extends AbstractMapper
         self::CROPPEDAREATOPPIXELS         => Exif::CROPPEDAREATOPPIXELS,
         self::CROPPEDAREAIMAGEWIDTHPIXELS  => Exif::CROPPEDAREAIMAGEWIDTHPIXELS,
         self::CROPPEDAREAIMAGEHEIGHTPIXELS => Exif::CROPPEDAREAIMAGEHEIGHTPIXELS
-    );
+    ];
 
     /**
      * Tags holding the white balance colour temperature, in priority order
      *
      * @var list<string>
      */
-    protected array $whiteBalanceTemperatureTags = array(
+    protected array $whiteBalanceTemperatureTags = [
         self::WHITEBALANCETEMPERATURE_CANON_ASSHOT,
         self::WHITEBALANCETEMPERATURE_APPLE,
         self::WHITEBALANCETEMPERATURE_SONY,
@@ -237,15 +237,12 @@ class Exiftool extends AbstractMapper
         self::WHITEBALANCETEMPERATURE_PENTAX,
         self::WHITEBALANCETEMPERATURE_CANON,
         self::WHITEBALANCETEMPERATURE_LIGHTROOM,
-    );
+    ];
 
     protected bool $numeric = true;
 
     /**
      * Mutator method for the numeric property
-     *
-     * @param bool $numeric
-     * @return \PHPExif\Mapper\Exiftool
      */
     public function setNumeric(bool $numeric): Exiftool
     {
@@ -257,9 +254,6 @@ class Exiftool extends AbstractMapper
     /**
      * Maps the array of raw source data to the correct
      * fields for the \PHPExif\Exif class
-     *
-     * @param array $data
-     * @return array
      */
     public function mapRawData(array $data): array
     {
@@ -311,7 +305,7 @@ class Exiftool extends AbstractMapper
                         );
                         try {
                             $value = new DateTime($value, $timezone);
-                        } catch (\Exception $e) {
+                        } catch (\Exception) {
                             continue 2;
                         }
                     } else {
@@ -326,7 +320,7 @@ class Exiftool extends AbstractMapper
                     }
                     try {
                         $value = new DateTime($value);
-                    } catch (\Exception $e) {
+                    } catch (\Exception) {
                         continue 2;
                     }
 
@@ -354,7 +348,7 @@ class Exiftool extends AbstractMapper
                     if ($value === null) {
                         continue 2;
                     }
-                    if (!$this->numeric || strpos($value, ' ') !== false) {
+                    if (!$this->numeric || str_contains($value, ' ')) {
                         $focalLengthParts = explode(' ', $value);
                         $value = reset($focalLengthParts);
                     }
@@ -537,9 +531,6 @@ class Exiftool extends AbstractMapper
      * in priority order. Values outside a plausible Kelvin range are skipped:
      * this drops Sony's 0 ("Auto") and 0xffffffff ("n/a"), and the text
      * exiftool prints for them without -n.
-     *
-     * @param array $data
-     * @return int|null
      */
     protected function extractWhiteBalanceTemperature(array $data): ?int
     {
@@ -561,30 +552,29 @@ class Exiftool extends AbstractMapper
     /**
      * Extract GPS coordinates from formatted string
      *
-     * @param mixed $coordinates
      * @return float|false
      */
     protected function extractGPSCoordinates(mixed $coordinates): float|false
     {
         if (is_numeric($coordinates) || ($this->numeric && is_string($coordinates))) {
             return round(floatval($coordinates), self::ROUNDING_PRECISION);
-        } elseif (!is_string($coordinates)) {
-            return false;
-        } else {
-            if (preg_match('!^([0-9.]+) deg ([0-9.]+)\' ([0-9.]+)"!', $coordinates, $matches) === 0) {
-                return false;
-            }
-            if (!isset($matches[1])
-                // @phpstan-ignore isset.offset (better safe than sorry, but this should never happen)
-                || !isset($matches[2])
-                // @phpstan-ignore isset.offset (better safe than sorry, but this should never happen)
-                || !isset($matches[3])) {
-                return false;
-            }
-            return round(
-                floatval($matches[1]) + (floatval($matches[2]) / 60) + (floatval($matches[3]) / 3600),
-                self::ROUNDING_PRECISION
-            );
         }
+        if (!is_string($coordinates)) {
+            return false;
+        }
+        if (preg_match('!^([0-9.]+) deg ([0-9.]+)\' ([0-9.]+)"!', $coordinates, $matches) === 0) {
+            return false;
+        }
+        if (!isset($matches[1])
+            // @phpstan-ignore isset.offset (better safe than sorry, but this should never happen)
+            || !isset($matches[2])
+            // @phpstan-ignore isset.offset (better safe than sorry, but this should never happen)
+            || !isset($matches[3])) {
+            return false;
+        }
+        return round(
+            floatval($matches[1]) + (floatval($matches[2]) / 60) + (floatval($matches[3]) / 3600),
+            self::ROUNDING_PRECISION
+        );
     }
 }

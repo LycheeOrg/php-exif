@@ -74,10 +74,8 @@ class Native extends AbstractMapper
 
     /**
      * A list of section names
-     *
-     * @var array
      */
-    protected array $sections = array(
+    protected array $sections = [
         self::SECTION_FILE,
         self::SECTION_COMPUTED,
         self::SECTION_IFD0,
@@ -86,7 +84,7 @@ class Native extends AbstractMapper
         self::SECTION_EXIF,
         self::SECTION_ALL,
         self::SECTION_IPTC,
-    );
+    ];
 
     /**
      * Maps the ExifTool fields to the fields of
@@ -94,7 +92,7 @@ class Native extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = array(
+    protected array $map = [
         self::APERTUREFNUMBER  => Exif::APERTURE,
         self::FOCUSDISTANCE    => Exif::FOCAL_DISTANCE,
         self::HEIGHT           => Exif::HEIGHT,
@@ -140,14 +138,11 @@ class Native extends AbstractMapper
         self::STATE            => Exif::STATE,
         self::COUNTRY          => Exif::COUNTRY
 
-    );
+    ];
 
     /**
      * Maps the array of raw source data to the correct
      * fields for the \PHPExif\Exif class
-     *
-     * @param array $data
-     * @return array
      */
     public function mapRawData(array $data): array
     {
@@ -181,7 +176,7 @@ class Native extends AbstractMapper
                     $timezone = $this->extractTimezone($data, 'UndefinedTag:0x9011', 'UndefinedTag:0x9010');
                     try {
                         $value = new DateTime($value, $timezone);
-                    } catch (\Exception $e) {
+                    } catch (\Exception) {
                         // Provided DateTimeOriginal or OffsetTimeOriginal or OffsetTime invalid
                         continue 2;
                     }
@@ -308,9 +303,6 @@ class Native extends AbstractMapper
 
     /**
      * Determines if given field is a section
-     *
-     * @param string $field
-     * @return bool
      */
     protected function isSection(string $field): bool
     {
@@ -321,9 +313,6 @@ class Native extends AbstractMapper
      * Determines if the given field is known,
      * in a case insensitive way for its first letter.
      * Also update $field to keep it valid against the known fields.
-     *
-     * @param  string  &$field
-     * @return bool
      */
     protected function isFieldKnown(string &$field): bool
     {
@@ -347,8 +336,6 @@ class Native extends AbstractMapper
     /**
      * Extract GPS coordinates from components array
      *
-     * @param array $coordinate
-     * @param string $ref
      * @return float|false
      */
     protected function extractGPSCoordinate(array $coordinate, string $ref): float|false
@@ -366,7 +353,6 @@ class Native extends AbstractMapper
     /**
      * Normalize component
      *
-     * @param mixed $rational
      * @return float|false false if the value is not a number or a valid rational
      */
     protected function normalizeComponent(mixed $rational): float|false

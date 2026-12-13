@@ -19,8 +19,6 @@ interface HydratorInterface
      * Hydrates given array of data into the given Exif object
      *
      * @param object $object
-     * @param array $data
-     * @return void
      */
     public function hydrate($object, array $data): void;
 }

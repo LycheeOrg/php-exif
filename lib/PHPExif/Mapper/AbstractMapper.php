@@ -18,9 +18,6 @@ abstract class AbstractMapper implements MapperInterface
 
     /**
      * Trim whitespaces recursively
-     *
-     * @param mixed $data
-     * @return mixed
      */
     public function trim(mixed $data): mixed
     {
@@ -38,7 +35,6 @@ abstract class AbstractMapper implements MapperInterface
     /**
      * Normalize a boolean XMP value: true/false (any case), 1/0 or a PHP bool
      *
-     * @param mixed $value
      * @return bool|null null if the value is not a recognised boolean
      */
     protected function normalizeBool(mixed $value): ?bool
@@ -61,7 +57,6 @@ abstract class AbstractMapper implements MapperInterface
      * Normalize a scalar value to a string, the same way PHP coerces
      * an int or a float passed to a string parameter.
      *
-     * @param mixed $value
      * @return string|null null if the value is neither a string nor a number
      */
     protected function normalizeString(mixed $value): ?string
@@ -80,7 +75,6 @@ abstract class AbstractMapper implements MapperInterface
      * Normalize keywords (a single keyword or a list of them) to a list of strings.
      * Keywords that are neither a string nor a number are dropped.
      *
-     * @param mixed $value
      * @return list<string>
      */
     protected function normalizeKeywords(mixed $value): array
@@ -145,7 +139,6 @@ abstract class AbstractMapper implements MapperInterface
     /**
      * Normalize an integer value
      *
-     * @param mixed $value
      * @return int|null null if the value is not numeric
      */
     protected function normalizeInt(mixed $value): ?int
@@ -163,7 +156,6 @@ abstract class AbstractMapper implements MapperInterface
      * Rounding keeps the readers consistent: exiftool -n only
      * prints 10 significant digits, e.g. -0.6666666667.
      *
-     * @param mixed $value
      * @return float|null null if the value is not a valid number or rational
      */
     protected function normalizeExposureBias(mixed $value): ?float
@@ -186,7 +178,6 @@ abstract class AbstractMapper implements MapperInterface
     /**
      * Normalize a rational, "35/10", or a plain number to a float.
      *
-     * @param mixed $value
      * @return float|null null if the value is neither, its denominator is 0,
      *                    or it overflows a float ("1e309")
      */
@@ -230,7 +221,6 @@ abstract class AbstractMapper implements MapperInterface
      * Normalize the EXIF white balance mode: 0 = auto, 1 = manual.
      * Accepts the numeric code or the exiftool labels "Auto" and "Manual".
      *
-     * @param mixed $value
      * @return int|null null if the value is not recognised
      */
     protected function normalizeWhiteBalance(mixed $value): ?int

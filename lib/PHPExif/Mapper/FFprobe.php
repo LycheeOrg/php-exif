@@ -46,7 +46,7 @@ class FFprobe extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected $map = array(
+    protected $map = [
         self::HEIGHT           => Exif::HEIGHT,
         self::WIDTH            => Exif::WIDTH,
         self::DATETIMEORIGINAL => Exif::CREATION_DATE,
@@ -68,7 +68,7 @@ class FFprobe extends AbstractMapper
         self::QUICKTIME_GPSLONGITUDE      => Exif::LONGITUDE,
         self::QUICKTIME_GPSALTITUDE       => Exif::ALTITUDE,
         self::QUICKTIME_CONTENTIDENTIFIER => Exif::CONTENTIDENTIFIER,
-    );
+    ];
 
     public const SECTION_TAGS      = 'tags';
 
@@ -77,16 +77,13 @@ class FFprobe extends AbstractMapper
      *
      * @var array
      */
-    protected $sections = array(
+    protected $sections = [
         self::SECTION_TAGS
-    );
+    ];
 
     /**
      * Maps the array of raw source data to the correct
      * fields for the \PHPExif\Exif class
-     *
-     * @param array $data
-     * @return array
      */
     public function mapRawData(array $data): array
     {
@@ -123,7 +120,7 @@ class FFprobe extends AbstractMapper
                             // we need to remove it
                             $value = str_replace('/', '', $value);
                             $value = new DateTime($value);
-                        } catch (\Exception $e) {
+                        } catch (\Exception) {
                             continue 2;
                         }
                     } else {
@@ -138,7 +135,7 @@ class FFprobe extends AbstractMapper
                     }
                     try {
                         $value = new DateTime($value);
-                    } catch (\Exception $e) {
+                    } catch (\Exception) {
                         continue 2;
                     }
 
@@ -210,9 +207,6 @@ class FFprobe extends AbstractMapper
 
     /**
      * Determines if given field is a section
-     *
-     * @param string $field
-     * @return bool
      */
     protected function isSection(string $field): bool
     {
@@ -223,9 +217,6 @@ class FFprobe extends AbstractMapper
      * Determines if the given field is known,
      * in a case insensitive way for its first letter.
      * Also update $field to keep it valid against the known fields.
-     *
-     * @param  string  &$field
-     * @return bool
      */
     protected function isFieldKnown(string &$field): bool
     {
@@ -249,7 +240,6 @@ class FFprobe extends AbstractMapper
     /**
      * Normalize component
      *
-     * @param mixed $rational
      * @return float|false false if the value is not a number or a valid rational
      */
     protected function normalizeComponent(mixed $rational): float|false
@@ -272,18 +262,9 @@ class FFprobe extends AbstractMapper
 
 
     /**
-
      * Converts results of ISO6709 parsing
      * to decimal format for latitude and longitude
      * See https://github.com/seanson/python-iso6709.git.
-     *
-     * @param string $sign
-     * @param string $degrees
-     * @param string $minutes
-     * @param string $seconds
-     * @param string $fraction
-     *
-     * @return float
      */
     public function convertDMStoDecimal(
         string $sign,
@@ -312,10 +293,6 @@ class FFprobe extends AbstractMapper
      * Returns the latitude, longitude and altitude
      * of a GPS coordiante formattet with ISO6709
      * See https://github.com/seanson/python-iso6709.git.
-     *
-     * @param string $val_ISO6709
-     *
-     * @return array
      */
     public function readISO6709(string $val_ISO6709): array
     {

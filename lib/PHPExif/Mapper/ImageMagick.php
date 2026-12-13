@@ -79,7 +79,7 @@ class ImageMagick extends AbstractMapper
      *
      * @var array<string, string>
      */
-    protected array $map = array(
+    protected array $map = [
         self::APERTURE                 => Exif::APERTURE,
         self::ARTIST                   => Exif::AUTHOR,
         self::COLORSPACE               => Exif::COLORSPACE,
@@ -132,15 +132,12 @@ class ImageMagick extends AbstractMapper
         self::CROPPEDAREAIMAGEWIDTHPIXELS  => Exif::CROPPEDAREAIMAGEWIDTHPIXELS,
         self::CROPPEDAREAIMAGEHEIGHTPIXELS => Exif::CROPPEDAREAIMAGEHEIGHTPIXELS
 
-    );
+    ];
 
 
     /**
      * Maps the array of raw source data to the correct
      * fields for the \PHPExif\Exif class
-     *
-     * @param array $data
-     * @return array
      */
     public function mapRawData(array $data): array
     {
@@ -172,7 +169,7 @@ class ImageMagick extends AbstractMapper
                     $timezone = $this->extractTimezone($data, 'exif:OffsetTimeOriginal', 'exif:OffsetTime');
                     try {
                         $value = new DateTime($value, $timezone);
-                    } catch (\Exception $e) {
+                    } catch (\Exception) {
                         continue 2;
                     }
                     break;
@@ -195,7 +192,7 @@ class ImageMagick extends AbstractMapper
                     if ($value === null) {
                         continue 2;
                     }
-                    if (strpos($value, ' ') !== false) {
+                    if (str_contains($value, ' ')) {
                         $focalLengthParts = explode(' ', $value);
                         $value = reset($focalLengthParts);
                     }
@@ -321,37 +318,35 @@ class ImageMagick extends AbstractMapper
     /**
      * Extract GPS coordinates from formatted string
      *
-     * @param mixed $coordinates
      * @return float|false
      */
     protected function extractGPSCoordinates(mixed $coordinates): float|false
     {
-        if (is_numeric($coordinates) === true) {
+        if (is_numeric($coordinates)) {
             return ((float) $coordinates);
-        } elseif (!is_string($coordinates)) {
-            return false;
-        } else {
-            $m = '!^([0-9]+\/[1-9][0-9]*)(?:,\s*([0-9]+\/[1-9][0-9]*))?(?:,\s*([0-9]+\/[1-9][0-9]*))?$!';
-            if (preg_match($m, $coordinates, $matches) === 0) {
-                return false;
-            }
-            if (!isset($matches[1])) {
-                return false;
-            }
-            $degrees = $this->normalizeComponent($matches[1]);
-            $minutes = $this->normalizeComponent($matches[2] ?? '0');
-            $seconds = $this->normalizeComponent($matches[3] ?? '0');
-            if ($degrees === false || $minutes === false || $seconds === false) {
-                return false;
-            }
-            return round($degrees + $minutes / 60 + $seconds / 3600, self::ROUNDING_PRECISION);
         }
+        if (!is_string($coordinates)) {
+            return false;
+        }
+        $m = '!^([0-9]+\/[1-9][0-9]*)(?:,\s*([0-9]+\/[1-9][0-9]*))?(?:,\s*([0-9]+\/[1-9][0-9]*))?$!';
+        if (preg_match($m, $coordinates, $matches) === 0) {
+            return false;
+        }
+        if (!isset($matches[1])) {
+            return false;
+        }
+        $degrees = $this->normalizeComponent($matches[1]);
+        $minutes = $this->normalizeComponent($matches[2] ?? '0');
+        $seconds = $this->normalizeComponent($matches[3] ?? '0');
+        if ($degrees === false || $minutes === false || $seconds === false) {
+            return false;
+        }
+        return round($degrees + $minutes / 60 + $seconds / 3600, self::ROUNDING_PRECISION);
     }
 
     /**
      * Normalize component
      *
-     * @param mixed $rational
      * @return float|false false if the value is not a number or a valid rational
      */
     protected function normalizeComponent(mixed $rational): float|false
