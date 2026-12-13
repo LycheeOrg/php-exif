@@ -140,6 +140,11 @@ class Exif
     protected array $rawData = [];
 
     /**
+     * The XMP metadata, read separately from the EXIF data
+     */
+    protected Xmp|false $xmp = false;
+
+    /**
      * Class constructor
      *
      * @param ExifData $data
@@ -1653,5 +1658,29 @@ class Exif
         }
 
         return $this->data[self::COUNTRY];
+    }
+
+    /**
+     * Sets the XMP metadata
+     *
+     * @param Xmp $value
+     * @return Exif
+     */
+    public function setXmp(Xmp $value): Exif
+    {
+        $this->xmp = $value;
+
+        return $this;
+    }
+
+    /**
+     * Returns the XMP metadata of the file (title, keywords, rating,
+     * Lightroom edit…), if it has any. Set by \PHPExif\Reader\Reader.
+     *
+     * @return Xmp|false
+     */
+    public function getXmp(): Xmp|false
+    {
+        return $this->xmp;
     }
 }

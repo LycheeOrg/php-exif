@@ -184,6 +184,49 @@ abstract class AbstractMapper implements MapperInterface
     }
 
     /**
+     * Normalize a rational, "35/10", or a plain number to a float.
+     *
+     * @param mixed $value
+     * @return float|null null if the value is neither, its denominator is 0,
+     *                    or it overflows a float ("1e309")
+     */
+    protected function normalizeRational(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            $number = (float) $value;
+        } elseif (is_string($value)) {
+            $parts = explode('/', trim($value), 2);
+            if (!is_numeric($parts[0])) {
+                return null;
+            }
+            if (isset($parts[1]) && (!is_numeric($parts[1]) || (float) $parts[1] === 0.0)) {
+                return null;
+            }
+            $number = isset($parts[1]) ? (float) $parts[0] / (float) $parts[1] : (float) $parts[0];
+        } else {
+            return null;
+        }
+
+        return is_finite($number) ? $number : null;
+    }
+
+    /**
+     * Formats an exposure time in seconds the way exiftool prints it:
+     * "1/200" below a quarter of a second, "0.5" or "2" above.
+     * Based on the PrintExposureTime subroutine of exiftool.
+     */
+    protected function formatExposureTime(float $seconds): string
+    {
+        if ($seconds < 0.25001 && $seconds > 0) {
+            return sprintf('1/%d', intval(0.5 + 1 / $seconds));
+        }
+
+        $formatted = sprintf('%.1f', $seconds);
+
+        return str_ends_with($formatted, '.0') ? substr($formatted, 0, -2) : $formatted;
+    }
+
+    /**
      * Normalize the EXIF white balance mode: 0 = auto, 1 = manual.
      * Accepts the numeric code or the exiftool labels "Auto" and "Manual".
      *

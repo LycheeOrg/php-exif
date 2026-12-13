@@ -1,0 +1,482 @@
+<?php
+
+use PHPExif\Xmp\LightroomEdit;
+use PHPExif\Xmp\XmpParser;
+use PHPExif\Xmp\XmpReader;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Covers the develop settings of Lightroom Classic 7.5 and 15.6 exports and
+ * the presets written from them.
+ */
+class LightroomEditTest extends TestCase
+{
+    private const UUID = '0123456789ABCDEF0123456789ABCDEF';
+
+    private LightroomEdit $edit;
+
+    protected function setUp(): void
+    {
+        $this->edit = self::edit('lightroom.jpg');
+    }
+
+    private static function edit(string $file): LightroomEdit
+    {
+        $edit = XmpReader::fromFile(PHPEXIF_TEST_ROOT . '/files/xmp/' . $file)?->getLightroomEdit();
+        self::assertInstanceOf(LightroomEdit::class, $edit);
+
+        return $edit;
+    }
+
+    #[Group('xmp')]
+    public function testNoCameraRawSettings(): void
+    {
+        $this->assertNull(LightroomEdit::fromXmpProperties(['xmp:Rating' => '3']));
+    }
+
+    #[Group('xmp')]
+    public function testRawSettings(): void
+    {
+        $settings = $this->edit->getRawSettings();
+
+        $this->assertCount(124, $settings);
+        $this->assertSame('+0.47', $settings['Exposure2012']);
+        $this->assertSame(['crs:Name' => ''], $settings['Look']);
+    }
+
+    #[Group('xmp')]
+    public function testSettingsAreTyped(): void
+    {
+        $settings = $this->edit->getSettings();
+
+        $this->assertSame(0.47, $settings['Exposure2012']);
+        $this->assertSame(19, $settings['Tint']);
+        $this->assertSame(-100, $settings['Highlights2012']);
+        $this->assertSame(1.0, $settings['SharpenRadius']);
+        $this->assertTrue($settings['HasSettings']);
+        $this->assertFalse($settings['HasCrop']);
+        $this->assertSame('10.5', $settings['Version']);
+        $this->assertSame('10.0', $settings['ProcessVersion']);
+        $this->assertSame('151388160', $settings['UprightVersion']);
+        $this->assertSame('FAFF1B8D1851B747AA24A1ADF2CE49D7', $settings['CameraProfileDigest']);
+        $this->assertSame('Adobe Standard', $settings['CameraProfile']);
+        $this->assertSame(['0, 27', '46, 41', '123, 123', '188, 188', '233, 233', '255, 253'], $settings['ToneCurvePV2012']);
+        $this->assertSame(['Name' => ''], $settings['Look']);
+    }
+
+    #[Group('xmp')]
+    public function testProfile(): void
+    {
+        $this->assertSame('10.5', $this->edit->getCameraRawVersion());
+        $this->assertSame('10.0', $this->edit->getProcessVersion());
+        $this->assertSame('Adobe Standard', $this->edit->getCameraProfile());
+        $this->assertFalse($this->edit->getLook());
+        $this->assertFalse($this->edit->isMonochrome());
+    }
+
+    #[Group('xmp')]
+    public function testBasic(): void
+    {
+        $this->assertSame('Custom', $this->edit->getWhiteBalance());
+        $this->assertSame(5812, $this->edit->getTemperature());
+        $this->assertSame(19, $this->edit->getTint());
+        $this->assertFalse($this->edit->getIncrementalTemperature());
+        $this->assertFalse($this->edit->getIncrementalTint());
+        $this->assertSame(0.47, $this->edit->getExposure());
+        $this->assertSame(51, $this->edit->getContrast());
+        $this->assertSame(-100, $this->edit->getHighlights());
+        $this->assertSame(90, $this->edit->getShadows());
+        $this->assertSame(-1, $this->edit->getWhites());
+        $this->assertSame(-55, $this->edit->getBlacks());
+        $this->assertFalse($this->edit->getTexture());
+        $this->assertSame(-2, $this->edit->getClarity());
+        $this->assertSame(25.0, $this->edit->getDehaze());
+        $this->assertSame(26, $this->edit->getVibrance());
+        $this->assertSame(-3, $this->edit->getSaturation());
+    }
+
+    #[Group('xmp')]
+    public function testToneCurve(): void
+    {
+        $this->assertSame('Custom', $this->edit->getToneCurveName());
+        $this->assertSame([[0, 27], [46, 41], [123, 123], [188, 188], [233, 233], [255, 253]], $this->edit->getToneCurve());
+        $this->assertSame([[39, 39], [255, 255]], $this->edit->getToneCurve(LightroomEdit::CHANNEL_BLUE));
+        $this->assertFalse($this->edit->getToneCurve('alpha'));
+        $this->assertSame([
+            'shadows' => 5,
+            'darks' => 9,
+            'lights' => 0,
+            'highlights' => 40,
+            'shadowSplit' => 25,
+            'midtoneSplit' => 50,
+            'highlightSplit' => 75,
+        ], $this->edit->getParametricCurve());
+    }
+
+    #[Group('xmp')]
+    public function testColor(): void
+    {
+        $hsl = $this->edit->getHsl();
+        $this->assertIsArray($hsl);
+        $this->assertSame(LightroomEdit::COLORS, array_keys($hsl));
+        $this->assertSame(['hue' => 0, 'saturation' => -80, 'luminance' => 0], $hsl['green']);
+        $this->assertFalse($this->edit->getGrayMixer());
+        $this->assertSame([
+            'shadowHue' => 194,
+            'shadowSaturation' => 11,
+            'highlightHue' => 265,
+            'highlightSaturation' => 9,
+            'balance' => -16,
+        ], $this->edit->getColorGrading());
+        $this->assertSame([
+            'shadowTint' => 27,
+            'redHue' => 10,
+            'redSaturation' => 0,
+            'greenHue' => -14,
+            'greenSaturation' => 0,
+            'blueHue' => -11,
+            'blueSaturation' => 0,
+        ], $this->edit->getCalibration());
+    }
+
+    #[Group('xmp')]
+    public function testDetailAndEffects(): void
+    {
+        $this->assertSame(['amount' => 78, 'detail' => 0, 'masking' => 0, 'radius' => 1.0], $this->edit->getSharpening());
+        $this->assertSame([
+            'luminance' => 13,
+            'luminanceDetail' => 50,
+            'luminanceContrast' => 0,
+            'color' => 25,
+            'colorDetail' => 50,
+            'colorSmoothness' => 50,
+        ], $this->edit->getNoiseReduction());
+        $this->assertSame(['amount' => 0], $this->edit->getVignette());
+        $this->assertSame(['amount' => 0], $this->edit->getGrain());
+    }
+
+    #[Group('xmp')]
+    public function testOptics(): void
+    {
+        $this->assertSame([
+            'profileEnabled' => true,
+            'removeChromaticAberration' => false,
+            'profileSetup' => 'LensDefaults',
+            'profileName' => 'Adobe (Canon EF-M 15-45mm f/3.5-6.3 IS STM)',
+            'distortion' => 0,
+            'vignetting' => 0,
+            'defringePurpleAmount' => 0,
+            'defringeGreenAmount' => 0,
+        ], $this->edit->getLensCorrections());
+        $this->assertSame([
+            'upright' => 0,
+            'vertical' => 0,
+            'horizontal' => 0,
+            'rotate' => 0.0,
+            'aspect' => 0,
+            'scale' => 100,
+            'offsetX' => 0.0,
+            'offsetY' => 0.0,
+        ], $this->edit->getTransform());
+        $this->assertFalse($this->edit->getCrop());
+        $this->assertFalse($this->edit->hasLocalAdjustments());
+    }
+
+    #[Group('xmp')]
+    public function testSettingsThisPhotoLacks(): void
+    {
+        $edit = new LightroomEdit([
+            'ConvertToGrayscale' => 'True',
+            'GrayMixerRed' => '-12',
+            'GrayMixerBlue' => '+20',
+            'IncrementalTemperature' => '+8',
+            'IncrementalTint' => '-3',
+            'Texture' => '+15',
+            'Look' => ['crs:Name' => 'Adobe Monochrome', 'crs:Amount' => '0.5'],
+            'HasCrop' => 'True',
+            'CropTop' => '0.1',
+            'CropLeft' => '0.05',
+            'CropBottom' => '0.9',
+            'CropRight' => '0.95',
+            'MaskGroupBasedCorrections' => [['crs:What' => 'Correction']],
+            'Exposure2012' => 'bright',
+        ]);
+
+        $this->assertTrue($edit->isMonochrome());
+        $this->assertSame(['red' => -12, 'blue' => 20], $edit->getGrayMixer());
+        $this->assertSame(8, $edit->getIncrementalTemperature());
+        $this->assertSame(-3, $edit->getIncrementalTint());
+        $this->assertSame(15, $edit->getTexture());
+        $this->assertSame(['name' => 'Adobe Monochrome', 'amount' => 0.5], $edit->getLook());
+        $this->assertSame(['top' => 0.1, 'left' => 0.05, 'bottom' => 0.9, 'right' => 0.95, 'angle' => 0.0], $edit->getCrop());
+        $this->assertTrue($edit->hasLocalAdjustments());
+        $this->assertFalse($edit->getExposure());
+        $this->assertFalse($edit->getHsl());
+        $this->assertFalse($edit->getLensCorrections());
+        $this->assertFalse($edit->getTransform());
+        $this->assertFalse($edit->getSharpening());
+        $this->assertFalse($edit->getToneCurve());
+        $this->assertFalse($edit->getWhiteBalance());
+    }
+
+    #[Group('xmp')]
+    public function testSpotRemovalOfOlderVersionsIsALocalAdjustment(): void
+    {
+        $this->assertTrue((new LightroomEdit(['RetouchInfo' => ['centerX = 0.5, centerY = 0.5']]))->hasLocalAdjustments());
+        $this->assertFalse((new LightroomEdit(['RetouchInfo' => []]))->hasLocalAdjustments());
+    }
+
+    #[Group('xmp')]
+    public function testCropNeedsEveryEdge(): void
+    {
+        $edit = new LightroomEdit(['HasCrop' => 'True', 'CropTop' => '0.1', 'CropLeft' => '0', 'CropBottom' => '1']);
+
+        $this->assertFalse($edit->getCrop());
+    }
+
+    #[Group('xmp')]
+    public function testSharpeningRadiusAlone(): void
+    {
+        $this->assertSame(['radius' => 1.5], (new LightroomEdit(['SharpenRadius' => '+1.5']))->getSharpening());
+    }
+
+    #[Group('xmp')]
+    public function testMalformedToneCurvePoints(): void
+    {
+        $edit = new LightroomEdit(['ToneCurvePV2012' => ['0, 0', 'oops', '1, 2, 3', ['crs:X' => '1'], '-1, 5', '255, 255']]);
+
+        $this->assertSame([[0, 0], [255, 255]], $edit->getToneCurve());
+        $this->assertFalse((new LightroomEdit(['ToneCurvePV2012' => ['oops']]))->getToneCurve());
+    }
+
+    #[Group('xmp')]
+    public function testPreset(): void
+    {
+        $preset = $this->edit->toPreset('Kiss M <look> & "more"', 'Lychee', self::UUID);
+        $properties = XmpParser::parse($preset);
+
+        $this->assertSame('Normal', $properties['crs:PresetType']);
+        $this->assertSame(self::UUID, $properties['crs:UUID']);
+        $this->assertSame(['x-default' => 'Kiss M <look> & "more"'], $properties['crs:Name']);
+        $this->assertSame(['x-default' => 'Lychee'], $properties['crs:Group']);
+        $this->assertSame('True', $properties['crs:HasSettings']);
+        $this->assertSame('10.5', $properties['crs:Version']);
+        $this->assertSame('10.0', $properties['crs:ProcessVersion']);
+        $this->assertSame('+0.47', $properties['crs:Exposure2012']);
+        $this->assertSame('5812', $properties['crs:Temperature']);
+        $this->assertSame(['0, 27', '46, 41', '123, 123', '188, 188', '233, 233', '255, 253'], $properties['crs:ToneCurvePV2012']);
+        $this->assertSame(['crs:Name' => ''], $properties['crs:Look']);
+        foreach (['RawFileName', 'AlreadyApplied', 'HasCrop', 'LensProfileName', 'LensProfileFilename',
+            'LensProfileDigest', 'CameraProfileDigest', 'UprightVersion', 'UprightCenterNormX'] as $setting) {
+            $this->assertArrayNotHasKey('crs:' . $setting, $properties, $setting);
+        }
+        foreach (array_keys($properties) as $name) {
+            $this->assertStringStartsWith('crs:', $name);
+        }
+    }
+
+    #[Group('xmp')]
+    public function testPresetCarriesEveryGlobalSetting(): void
+    {
+        $properties = XmpParser::parse($this->edit->toPreset('Look'));
+        $settings = $this->edit->getRawSettings();
+
+        // 124 settings, of which 16 describe this photo and HasSettings is written anew,
+        // plus 19 header and footer properties.
+        $this->assertCount(124 - 17 + 19, $properties);
+        foreach ($properties as $name => $value) {
+            $setting = substr($name, 4);
+            if (array_key_exists($setting, $settings) && $setting !== 'HasSettings') {
+                $this->assertSame($settings[$setting], $value, $setting);
+            }
+        }
+        $this->assertMatchesRegularExpression('/^[0-9A-F]{32}$/', $properties['crs:UUID']);
+    }
+
+    #[Group('xmp')]
+    public function testPresetLeavesOutPhotoWhiteBalanceAndLocalAdjustments(): void
+    {
+        $edit = new LightroomEdit([
+            'WhiteBalance' => 'As Shot',
+            'Temperature' => '5200',
+            'Tint' => '+4',
+            'Exposure2012' => '+1.00',
+            'LensProfileSetup' => 'Custom',
+            'LensProfileName' => 'Adobe (Sigma 35mm)',
+            'MaskGroupBasedCorrections' => [['crs:What' => 'Correction', 'crs:CorrectionMasks' => [['crs:What' => 'Mask/Paint']]]],
+            'RetouchAreas' => [['crs:SpotType' => 'heal']],
+            'LensProfileMatchKeyLensName' => 'Sigma 35mm',
+        ]);
+
+        $properties = XmpParser::parse($edit->toPreset('Look'));
+
+        $this->assertSame('As Shot', $properties['crs:WhiteBalance']);
+        $this->assertSame('+1.00', $properties['crs:Exposure2012']);
+        $this->assertSame('LensDefaults', $properties['crs:LensProfileSetup']);
+        foreach (['Temperature', 'Tint', 'LensProfileName', 'MaskGroupBasedCorrections', 'RetouchAreas',
+            'LensProfileMatchKeyLensName'] as $setting) {
+            $this->assertArrayNotHasKey('crs:' . $setting, $properties, $setting);
+        }
+    }
+
+    #[Group('xmp')]
+    public function testCurrentLightroom(): void
+    {
+        $edit = self::edit('lightroom-15.jpg');
+
+        $this->assertCount(129, $edit->getRawSettings());
+        $this->assertSame('18.7', $edit->getCameraRawVersion());
+        $this->assertSame('15.4', $edit->getProcessVersion());
+        $this->assertSame('Camera Faithful', $edit->getCameraProfile());
+        $this->assertSame('As Shot', $edit->getWhiteBalance());
+        $this->assertSame(0.2, $edit->getExposure());
+        $this->assertSame(0, $edit->getTexture());
+        $this->assertSame(50, ($edit->getColorGrading() ?: [])['blending'] ?? null);
+        $this->assertSame(
+            ['top' => 0.0, 'left' => 0.0, 'bottom' => 0.847866, 'right' => 0.847866, 'angle' => 0.0],
+            $edit->getCrop()
+        );
+        $this->assertTrue($edit->hasLocalAdjustments());
+    }
+
+    #[Group('xmp')]
+    public function testCurrentLightroomMasksAndNewSettings(): void
+    {
+        $settings = self::edit('lightroom-15.jpg')->getSettings();
+
+        $this->assertSame(0, $settings['Glow']);
+        $this->assertSame(0, $settings['HDREditMode']);
+        $this->assertSame('251854848', $settings['CompatibleVersion']);
+        $this->assertSame([-50.0], $settings['ColorVariance']);
+        $this->assertCount(1, $settings['PointColors']);
+
+        $correction = $settings['MaskGroupBasedCorrections'][0];
+        $this->assertSame('Correction', $correction['What']);
+        $this->assertSame('Darken Background', $correction['CorrectionName']);
+        $this->assertTrue($correction['CorrectionActive']);
+        $this->assertSame(-0.125, $correction['LocalExposure2012']);
+        $mask = $correction['CorrectionMasks'][0];
+        $this->assertSame('Mask/Image', $mask['What']);
+        $this->assertSame('Background 1', $mask['MaskName']);
+        $this->assertSame('22', $mask['MaskSubCategoryID']);
+        $this->assertSame('1', $mask['MaskVersion']);
+        $this->assertSame('0.796500 0.694375', $mask['ReferencePoint']);
+    }
+
+    #[Group('xmp')]
+    public function testCurrentLightroomPreset(): void
+    {
+        $edit = self::edit('lightroom-15.jpg');
+        $properties = XmpParser::parse($edit->toPreset('R5 portrait'));
+
+        $this->assertSame('15.4', $properties['crs:ProcessVersion']);
+        $this->assertSame('As Shot', $properties['crs:WhiteBalance']);
+        $this->assertSame('+0.20', $properties['crs:Exposure2012']);
+        $this->assertSame(['-50.000000'], $properties['crs:ColorVariance']);
+        $this->assertSame('0', $properties['crs:Glow']);
+        foreach (['Temperature', 'Tint', 'CropBottom', 'CropConstrainToUnitSquare', 'LensProfileIsEmbedded'] as $setting) {
+            $this->assertArrayNotHasKey('crs:' . $setting, $properties, $setting);
+        }
+
+        // The AI mask is kept, as written but for the digests of the mask computed for this photo.
+        $expected = $edit->getRawSettings()['MaskGroupBasedCorrections'];
+        unset($expected[0]['crs:CorrectionMasks'][0]['crs:MaskDigest'], $expected[0]['crs:CorrectionMasks'][0]['crs:InputDigest']);
+        $this->assertSame($expected, $properties['crs:MaskGroupBasedCorrections']);
+        $mask = $properties['crs:MaskGroupBasedCorrections'][0]['crs:CorrectionMasks'][0];
+        $this->assertSame('Mask/Image', $mask['crs:What']);
+        $this->assertSame('Background 1', $mask['crs:MaskName']);
+        $this->assertSame('true', $mask['crs:MaskActive']);
+    }
+
+    #[Group('xmp')]
+    public function testPresetKeepsCorrectionsOfAiMasksOnly(): void
+    {
+        $aiMask = static fn (array $fields = []): array => ['crs:What' => 'Mask/Image', 'crs:MaskSubType' => '1'] + $fields;
+        $correction = static fn (string $name, array $masks): array => [
+            'crs:What' => 'Correction',
+            'crs:CorrectionName' => $name,
+            'crs:LocalExposure2012' => '-0.5',
+            'crs:CorrectionMasks' => $masks,
+        ];
+        $edit = new LightroomEdit(['MaskGroupBasedCorrections' => [
+            $correction('subject', [$aiMask([
+                'crs:MaskDigest' => 'A1',
+                'crs:InputDigest' => 'B2',
+                'crs:LocalInputDigest' => 'C3',
+                'crs:InputDigestVersion' => '2',
+                'crs:Points' => ['0.1 0.2', '0.3 0.4'],
+            ])]),
+            $correction('brush', [['crs:What' => 'Mask/Paint', 'crs:Dabs' => ['d 0.5 0.5']]]),
+            $correction('sky minus gradient', [$aiMask(), ['crs:What' => 'Mask/Gradient', 'crs:MaskBlendMode' => '1']]),
+            $correction('sky in a range', [$aiMask(['crs:CorrectionRangeMask' => ['crs:What' => 'Mask/RangeMask']])]),
+            $correction('nothing', []),
+            'not a correction',
+        ]]);
+
+        $corrections = XmpParser::parse($edit->toPreset('Look'))['crs:MaskGroupBasedCorrections'];
+
+        $this->assertSame([$correction('subject', [$aiMask([
+            'crs:InputDigestVersion' => '2',
+            'crs:Points' => ['0.1 0.2', '0.3 0.4'],
+        ])])], $corrections);
+    }
+
+    #[Group('xmp')]
+    public function testPresetWithoutAiMasksHasNoMaskGroup(): void
+    {
+        $edit = new LightroomEdit([
+            'Exposure2012' => '+1.00',
+            'MaskGroupBasedCorrections' => [['crs:What' => 'Correction', 'crs:CorrectionMasks' => [['crs:What' => 'Mask/Paint']]]],
+        ]);
+
+        $this->assertArrayNotHasKey('crs:MaskGroupBasedCorrections', XmpParser::parse($edit->toPreset('Look')));
+    }
+
+    #[Group('xmp')]
+    public function testCurrentLightroomPresetIsValidForExiftool(): void
+    {
+        $exiftool = trim((string) shell_exec('command -v exiftool'));
+        if ($exiftool === '') {
+            $this->markTestSkipped('exiftool is not installed');
+        }
+        $file = tempnam(sys_get_temp_dir(), 'phpexif-preset-') . '.xmp';
+        file_put_contents($file, self::edit('lightroom-15.jpg')->toPreset('R5 portrait'));
+
+        try {
+            $validation = json_decode((string) shell_exec(sprintf('%s -j -validate %s', $exiftool, escapeshellarg($file))), true);
+            $tags = json_decode((string) shell_exec(sprintf('%s -j -G1 -struct %s', $exiftool, escapeshellarg($file))), true);
+        } finally {
+            unlink($file);
+        }
+
+        // Lightroom itself writes lower-case booleans in masks, which exiftool reports as minor warnings.
+        $this->assertStringNotContainsString('Error', (string) ($validation[0]['Validate'] ?? ''));
+        $this->assertSame('Darken Background', $tags[0]['XMP-crs:MaskGroupBasedCorrections'][0]['CorrectionName']);
+        $this->assertSame('Mask/Image', $tags[0]['XMP-crs:MaskGroupBasedCorrections'][0]['CorrectionMasks'][0]['What']);
+    }
+
+    #[Group('xmp')]
+    public function testPresetIsValidForExiftool(): void
+    {
+        $exiftool = trim((string) shell_exec('command -v exiftool'));
+        if ($exiftool === '') {
+            $this->markTestSkipped('exiftool is not installed');
+        }
+        $file = tempnam(sys_get_temp_dir(), 'phpexif-preset-') . '.xmp';
+        file_put_contents($file, $this->edit->toPreset('Kiss M <look>', 'Lychee', self::UUID));
+
+        try {
+            // -validate outputs the validation result only, so the tags are read separately.
+            $validation = json_decode((string) shell_exec(sprintf('%s -j -G1 -validate %s', $exiftool, escapeshellarg($file))), true);
+            $tags = json_decode((string) shell_exec(sprintf('%s -j -G1 %s', $exiftool, escapeshellarg($file))), true);
+        } finally {
+            unlink($file);
+        }
+
+        $this->assertSame('OK', $validation[0]['ExifTool:Validate']);
+        $this->assertSame('Kiss M <look>', $tags[0]['XMP-crs:Name']);
+        $this->assertSame('Normal', $tags[0]['XMP-crs:PresetType']);
+        $this->assertSame('+0.47', $tags[0]['XMP-crs:Exposure2012']);
+    }
+}
