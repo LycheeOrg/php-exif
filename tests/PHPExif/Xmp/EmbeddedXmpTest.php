@@ -208,6 +208,23 @@ class EmbeddedXmpTest extends TestCase
     }
 
     #[Group('xmp')]
+    public function testWebpTrailingDataIsNotAChunk(): void
+    {
+        $file = $this->file(self::webp(self::webpChunk('VP8 ', 'data')) . self::webpChunk('XMP ', self::XMP));
+
+        $this->assertSame([], EmbeddedXmp::read($file));
+    }
+
+    #[Group('xmp')]
+    public function testWebpChunkBeyondTheRiffSize(): void
+    {
+        $webp = self::webp(self::webpChunk('XMP ', self::XMP));
+        $file = $this->file(substr_replace($webp, pack('V', 4 + 8 + 10), 4, 4));
+
+        $this->assertSame([], EmbeddedXmp::read($file));
+    }
+
+    #[Group('xmp')]
     public function testWebpWithoutXmp(): void
     {
         $this->assertSame([], EmbeddedXmp::read($this->file(self::webp(self::webpChunk('VP8 ', 'data')))));
@@ -378,6 +395,27 @@ class EmbeddedXmpTest extends TestCase
     public function testXmpUuidBoxInMovie(): void
     {
         $file = self::box('ftyp', 'qt  ') . self::box('moov', self::box('uuid', self::XMP_UUID . self::XMP));
+
+        $this->assertSame(['xmp:Rating' => '5'], EmbeddedXmp::read($this->file($file)));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function quickTimeFirstBoxes(): array
+    {
+        return [
+            'moov' => [''],
+            'wide' => [self::box('wide', '')],
+            'mdat' => [self::box('mdat', 'frames')],
+        ];
+    }
+
+    #[Group('xmp')]
+    #[DataProvider('quickTimeFirstBoxes')]
+    public function testQuickTimeWithoutFileType(string $before): void
+    {
+        $file = $before . self::box('moov', self::box('udta', self::box('XMP_', self::XMP)));
 
         $this->assertSame(['xmp:Rating' => '5'], EmbeddedXmp::read($this->file($file)));
     }

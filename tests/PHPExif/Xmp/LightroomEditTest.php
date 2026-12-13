@@ -221,6 +221,13 @@ class LightroomEditTest extends TestCase
     }
 
     #[Group('xmp')]
+    public function testSpotRemovalOfOlderVersionsIsALocalAdjustment(): void
+    {
+        $this->assertTrue((new LightroomEdit(['RetouchInfo' => ['centerX = 0.5, centerY = 0.5']]))->hasLocalAdjustments());
+        $this->assertFalse((new LightroomEdit(['RetouchInfo' => []]))->hasLocalAdjustments());
+    }
+
+    #[Group('xmp')]
     public function testCropNeedsEveryEdge(): void
     {
         $edit = new LightroomEdit(['HasCrop' => 'True', 'CropTop' => '0.1', 'CropLeft' => '0', 'CropBottom' => '1']);

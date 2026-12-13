@@ -41,6 +41,9 @@ final class JpegExtendedXmp
                 return null;
             }
             $offset = BinaryFile::unsigned('N', substr($segment, self::GUID_LENGTH + 4, 4));
+            if (isset($parts[$offset])) {
+                return null;
+            }
             $parts[$offset] = substr($segment, self::HEADER_LENGTH);
         }
         if ($fullLength === null || $fullLength > BinaryFile::MAX_READ) {

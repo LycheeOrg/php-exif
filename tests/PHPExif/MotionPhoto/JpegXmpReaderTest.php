@@ -89,6 +89,23 @@ class JpegXmpReaderTest extends TestCase
     }
 
     #[Group('xmp')]
+    public function testExtendedXmpLimit(): void
+    {
+        $segment = self::segment(0xE1, self::EXTENDED_XMP_NAMESPACE . str_repeat('x', 65000));
+        $count = intdiv(JpegXmpReader::MAX_EXTENDED_XMP, 65000);
+        $file = static fn (int $segments): string => self::SOI .
+            str_repeat($segment, $segments) .
+            self::segment(0xE1, self::XMP_NAMESPACE . self::XMP) .
+            self::scan();
+
+        self::assertCount($count, $this->read($file($count), true)?->extendedXmp ?? []);
+
+        $header = $this->read($file($count + 1), true);
+        self::assertSame([], $header?->extendedXmp);
+        self::assertSame(self::XMP, $header?->xmp);
+    }
+
+    #[Group('xmp')]
     public function testFillByteLimit(): void
     {
         $file = static fn (int $fillBytes): string => self::SOI .

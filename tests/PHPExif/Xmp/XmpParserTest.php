@@ -1,5 +1,6 @@
 <?php
 
+use PHPExif\Xmp\Namespaces;
 use PHPExif\Xmp\XmpParser;
 use PHPExif\Xmp\XmpTreeBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +17,14 @@ class XmpParserTest extends TestCase
         'xmlns:xmp="http://ns.adobe.com/xap/1.0/" ' .
         'xmlns:exif="http://ns.adobe.com/exif/1.0/" ' .
         'xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"';
+
+    /**
+     * A packet whose text expands an entity.
+     */
+    private const ENTITY_PACKET = '<!DOCTYPE x [<!ENTITY e "BOOM">]><x:xmpmeta xmlns:x="adobe:ns:meta/">' .
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' .
+        '<rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:Label>&e;</xmp:Label></rdf:Description>' .
+        '</rdf:RDF></x:xmpmeta>';
 
     #[Group('xmp')]
     public function testSimpleValuesAsAttributesAndElements(): void
@@ -48,6 +57,19 @@ class XmpParserTest extends TestCase
         );
 
         $this->assertSame(['acme:Score' => '7'], $properties);
+    }
+
+    #[Group('xmp')]
+    public function testUnknownNamespaceIsNotNamedLikeAKnownOne(): void
+    {
+        $properties = XmpParser::parse(
+            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' .
+            '<rdf:Description xmlns:xmp="urn:vendor" xmp:Rating="1" xmlns:a="http://ns.adobe.com/xap/1.0/" a:Rating="5">' .
+            '<Label xmlns="xmp">Red</Label><crs:Exposure2012 xmlns:crs="crs">+1</crs:Exposure2012>' .
+            '</rdf:Description></rdf:RDF>'
+        );
+
+        $this->assertSame(['urn:vendor:Rating' => '1', 'xmp:Rating' => '5'], $properties);
     }
 
     #[Group('xmp')]
@@ -218,6 +240,13 @@ class XmpParserTest extends TestCase
                 '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>' .
                 self::packet('<rdf:Description><dc:format>&e;</dc:format></rdf:Description>'),
             ],
+            // The document type declaration is not found in the bytes of these encodings.
+            'utf-16le' => ["\xFF\xFE" . mb_convert_encoding(self::ENTITY_PACKET, 'UTF-16LE', 'UTF-8')],
+            'utf-16be' => ["\xFE\xFF" . mb_convert_encoding(self::ENTITY_PACKET, 'UTF-16BE', 'UTF-8')],
+            'utf-16le without bom' => [mb_convert_encoding('<?xml version="1.0" encoding="UTF-16"?>' . self::ENTITY_PACKET, 'UTF-16LE', 'UTF-8')],
+            'utf-32le' => ["\xFF\xFE\x00\x00" . mb_convert_encoding(self::ENTITY_PACKET, 'UTF-32LE', 'UTF-8')],
+            'utf-7' => ['<?xml version="1.0" encoding="UTF-7"?>' . mb_convert_encoding(self::ENTITY_PACKET, 'UTF-7', 'UTF-8')],
+            'other declared encoding' => ["<?xml version='1.0' encoding='ISO-8859-1'?>" . self::packet('<rdf:Description xmp:Rating="3"/>')],
         ];
     }
 
@@ -276,6 +305,41 @@ class XmpParserTest extends TestCase
         $this->assertSame(['100'], $properties['exif:ISOSpeedRatings']);
         $this->assertSame(['crs:Name' => ''], $properties['crs:Look']);
         $this->assertSame('derived', $properties['xmpMM:History'][0]['stEvt:action']);
+    }
+
+    #[Group('xmp')]
+    public function testEbcdicYieldsNothing(): void
+    {
+        $packet = @iconv('UTF-8', 'IBM037', '<?xml version="1.0" encoding="IBM037"?>' . self::ENTITY_PACKET);
+        if ($packet === false) {
+            $this->markTestSkipped('iconv cannot convert to EBCDIC');
+        }
+
+        $this->assertSame([], XmpParser::parse($packet));
+    }
+
+    #[Group('xmp')]
+    public function testUtf8IsRead(): void
+    {
+        $packet = self::packet('<rdf:Description xmp:Rating="3"/>');
+
+        $this->assertSame(['xmp:Rating' => '3'], XmpParser::parse("\xEF\xBB\xBF\n" . $packet));
+        $this->assertSame(['xmp:Rating' => '3'], XmpParser::parse('<?xml version="1.0" encoding="utf-8"?>' . $packet));
+    }
+
+    #[Group('xmp')]
+    public function testTextBeyondTheLimitYieldsNothing(): void
+    {
+        // Text the size of the limit is only reached through entities, which
+        // are refused: the builder is fed directly.
+        $builder = new XmpTreeBuilder();
+        $parser = xml_parser_create_ns('UTF-8', XmpTreeBuilder::SEPARATOR);
+        $builder->start($parser, Namespaces::RDF . XmpTreeBuilder::SEPARATOR . 'RDF', []);
+        $builder->text($parser, str_repeat('a', XmpTreeBuilder::MAX_TEXT));
+        $builder->text($parser, 'a');
+        $builder->end($parser, Namespaces::RDF . XmpTreeBuilder::SEPARATOR . 'RDF');
+
+        $this->assertNull($builder->rdf());
     }
 
     private static function packet(string $descriptions): string

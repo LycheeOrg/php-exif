@@ -57,6 +57,12 @@ class JpegExtendedXmpTest extends TestCase
     }
 
     #[Group('xmp')]
+    public function testOverlappingSegments(): void
+    {
+        $this->assertNull(JpegExtendedXmp::assemble([self::segment(0), self::segment(0)], self::GUID));
+    }
+
+    #[Group('xmp')]
     public function testTooLarge(): void
     {
         $segment = self::GUID . pack('NN', BinaryFile::MAX_READ + 1, 0) . 'x';

@@ -189,7 +189,9 @@ final class XmpWriter
     {
         // Control characters are not allowed in XML 1.0, even escaped.
         $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value);
+        $value = htmlspecialchars($value, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        // A parser reads a raw carriage return as a line feed, but keeps a reference to it.
+        return str_replace("\r", '&#13;', $value);
     }
 }

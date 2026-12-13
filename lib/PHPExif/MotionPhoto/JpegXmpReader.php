@@ -2,6 +2,8 @@
 
 namespace PHPExif\MotionPhoto;
 
+use PHPExif\Xmp\Container\BinaryFile;
+
 use function Safe\fread;
 use function Safe\ftell;
 use function Safe\unpack;
@@ -15,7 +17,8 @@ use function Safe\unpack;
  * motion photo video) are never touched. Every segment length is checked
  * against the file size before it is trusted, and the walk gives up after
  * {@see MAX_SEGMENTS} segments or {@see MAX_FILL_BYTES} fill bytes, so a
- * crafted file cannot keep it busy for long.
+ * crafted file cannot keep it busy for long. Extended XMP segments are kept
+ * up to {@see MAX_EXTENDED_XMP} bytes, so they cannot exhaust the memory.
  */
 final class JpegXmpReader
 {
@@ -29,6 +32,14 @@ final class JpegXmpReader
      * Most `0xFF` fill bytes before a marker: real files have a handful at most.
      */
     public const MAX_FILL_BYTES = 4096;
+
+    /**
+     * Most bytes of extended XMP segments kept: the largest extended packet
+     * that is assembled, {@see BinaryFile::MAX_READ}, with the headers of its
+     * segments. Beyond, the extension is dropped and the walk goes on, so the
+     * standard packet and the start of the image data are still found.
+     */
+    public const MAX_EXTENDED_XMP = BinaryFile::MAX_READ + 64 * 1024;
 
     private const SOI = "\xFF\xD8";
     private const MARKER_PREFIX = 0xFF;
@@ -53,6 +64,8 @@ final class JpegXmpReader
 
         $xmp = null;
         $extendedXmp = [];
+        $extendedLength = 0;
+        $collectsExtendedXmp = $withExtendedXmp;
         for ($segments = 0; $segments < self::MAX_SEGMENTS; $segments++) {
             $marker = self::readMarker($stream);
             if ($marker === null) {
@@ -67,11 +80,19 @@ final class JpegXmpReader
                 return null;
             }
 
-            $wantsPayload = $marker === self::APP1 && ($xmp === null || $withExtendedXmp);
+            $wantsPayload = $marker === self::APP1 && ($xmp === null || $collectsExtendedXmp);
             $payload = $wantsPayload ? self::readBytes($stream, $payloadLength) : self::skip($stream, $payloadLength);
             $xmp ??= self::withoutPrefix($payload, self::XMP_NAMESPACE);
-            $extended = $withExtendedXmp ? self::withoutPrefix($payload, self::EXTENDED_XMP_NAMESPACE) : null;
-            if ($extended !== null) {
+            $extended = $collectsExtendedXmp ? self::withoutPrefix($payload, self::EXTENDED_XMP_NAMESPACE) : null;
+            if ($extended === null) {
+                continue;
+            }
+            $extendedLength += strlen($extended);
+            if ($extendedLength > self::MAX_EXTENDED_XMP) {
+                // More than one packet can hold: free what was kept, and keep nothing more.
+                $collectsExtendedXmp = false;
+                $extendedXmp = [];
+            } else {
                 $extendedXmp[] = $extended;
             }
         }

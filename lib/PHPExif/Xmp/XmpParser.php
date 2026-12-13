@@ -2,6 +2,8 @@
 
 namespace PHPExif\Xmp;
 
+use function Safe\preg_match;
+
 /**
  * Parses an XMP packet (RDF/XML) into its properties.
  *
@@ -20,7 +22,9 @@ namespace PHPExif\Xmp;
  *
  * The packet is untrusted. A document type declaration is refused, so no
  * entity is ever expanded, and the SAX parser of `ext-xml` does not load
- * external resources.
+ * external resources. As the declaration is looked for in the bytes of the
+ * packet, only UTF-8 is read: in the other encodings the parser knows (UTF-16,
+ * UTF-32, UTF-7, EBCDIC…), it would not be found. XMP writers use UTF-8.
  *
  * @phpstan-type XmpValue string|array<array-key, mixed>
  */
@@ -44,6 +48,17 @@ final class XmpParser
     private const XML_LANG = self::XML . 'lang';
 
     /**
+     * An ASCII "<" then a non-NUL byte, after an optional UTF-8 BOM and white
+     * space: neither UTF-16 nor UTF-32, with or without a BOM, nor EBCDIC.
+     */
+    private const ASCII_START = '/\A(?:\xEF\xBB\xBF)?[ \t\r\n]*<[^\x00]/';
+
+    /**
+     * The encoding an XML declaration names, which the parser follows.
+     */
+    private const DECLARED_ENCODING = '/\A(?:\xEF\xBB\xBF)?[ \t\r\n]*<\?xml\s[^>]*?encoding\s*=\s*["\']([^"\']*)/';
+
+    /**
      * @param array<string, string> $declared prefix the packet declared for each namespace URI
      */
     private function __construct(private readonly array $declared)
@@ -56,7 +71,7 @@ final class XmpParser
      */
     public static function parse(string $xml): array
     {
-        if (!function_exists('xml_parser_create_ns') || self::hasDocumentType($xml)) {
+        if (!function_exists('xml_parser_create_ns') || self::isRefused($xml)) {
             return [];
         }
 
@@ -78,8 +93,18 @@ final class XmpParser
         return $rdf === null ? [] : (new self($builder->prefixes()))->properties($rdf);
     }
 
-    private static function hasDocumentType(string $xml): bool
+    /**
+     * Whether the packet is not UTF-8, or has a document type declaration.
+     */
+    private static function isRefused(string $xml): bool
     {
+        if (preg_match(self::ASCII_START, $xml) !== 1) {
+            return true;
+        }
+        if (preg_match(self::DECLARED_ENCODING, $xml, $matches) === 1 && strcasecmp($matches[1] ?? '', 'UTF-8') !== 0) {
+            return true;
+        }
+
         return stripos($xml, '<!DOCTYPE') !== false || stripos($xml, '<!ENTITY') !== false;
     }
 
@@ -110,15 +135,17 @@ final class XmpParser
     {
         $fields = [];
         foreach ($element->attributes as $name => $value) {
-            if (!self::isSyntax($name)) {
-                $fields[$this->qualify($name)] ??= $value;
+            $qualified = self::isSyntax($name) ? null : $this->qualify($name);
+            if ($qualified !== null) {
+                $fields[$qualified] ??= $value;
             }
         }
         foreach ($element->children as $child) {
             // A property always has a namespace. rdf:value is kept: it holds the
             // value of a property written with qualifiers.
-            if (str_contains($child->name, self::SEPARATOR)) {
-                $fields[$this->qualify($child->name)] ??= $this->value($child, $depth + 1);
+            $qualified = str_contains($child->name, self::SEPARATOR) ? $this->qualify($child->name) : null;
+            if ($qualified !== null) {
+                $fields[$qualified] ??= $this->value($child, $depth + 1);
             }
         }
 
@@ -211,14 +238,17 @@ final class XmpParser
 
     /**
      * `<namespace URI>|<local name>` to `prefix:LocalName`.
+     *
+     * @return string|null null if the namespace cannot be told from a known one: see {@see Namespaces::prefix()}
      */
-    private function qualify(string $name): string
+    private function qualify(string $name): ?string
     {
         $at = strrpos($name, self::SEPARATOR);
         if ($at === false) {
             return $name;
         }
+        $prefix = Namespaces::prefix(substr($name, 0, $at), $this->declared);
 
-        return Namespaces::prefix(substr($name, 0, $at), $this->declared) . ':' . substr($name, $at + 1);
+        return $prefix === null ? null : $prefix . ':' . substr($name, $at + 1);
     }
 }

@@ -7,7 +7,9 @@ namespace PHPExif\Xmp;
  *
  * Writers may bind any prefix to a namespace (`dc`, `ns1`…), so properties
  * are named with the prefix listed here rather than the one in the packet.
- * A namespace missing from the list keeps the prefix the packet declared.
+ * A namespace missing from the list keeps the prefix the packet declared,
+ * or its URI, unless the list has that prefix for another namespace: its
+ * properties would be mistaken for those of the known one.
  */
 final class Namespaces
 {
@@ -68,12 +70,22 @@ final class Namespaces
     /**
      * @param string                $uri      namespace URI
      * @param array<string, string> $declared prefix the packet declared for each namespace URI
-     * @return string the prefix to name properties of this namespace with;
-     *                the URI itself if the namespace is unknown and undeclared
+     * @return string|null the prefix to name properties of this namespace with: for
+     *                     an unknown namespace, the one declared, else the URI itself;
+     *                     null if both are prefixes of known namespaces
      */
-    public static function prefix(string $uri, array $declared = []): string
+    public static function prefix(string $uri, array $declared = []): ?string
     {
-        return self::PREFIXES[$uri] ?? $declared[$uri] ?? $uri;
+        if (isset(self::PREFIXES[$uri])) {
+            return self::PREFIXES[$uri];
+        }
+        foreach ([$declared[$uri] ?? null, $uri] as $prefix) {
+            if ($prefix !== null && self::uri($prefix) === null) {
+                return $prefix;
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -20,6 +20,12 @@ final class Isobmff
     private const XMP_CONTENT_TYPE = 'application/rdf+xml';
 
     /**
+     * Boxes a file may start with. ISO files start with `ftyp`, which QuickTime
+     * made optional: older movies start straight with one of the others.
+     */
+    private const FIRST_BOXES = ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'pnot'];
+
+    /**
      * Most boxes walked at one level: real files have a few dozen.
      */
     private const MAX_BOXES = 1024;
@@ -47,7 +53,7 @@ final class Isobmff
 
     public static function matches(string $head): bool
     {
-        return substr($head, 4, 4) === 'ftyp';
+        return in_array(substr($head, 4, 4), self::FIRST_BOXES, true);
     }
 
     public static function read(BinaryFile $file): ?string

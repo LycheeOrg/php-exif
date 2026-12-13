@@ -187,29 +187,27 @@ abstract class AbstractMapper implements MapperInterface
      * Normalize a rational, "35/10", or a plain number to a float.
      *
      * @param mixed $value
-     * @return float|null null if the value is neither, or its denominator is 0
+     * @return float|null null if the value is neither, its denominator is 0,
+     *                    or it overflows a float ("1e309")
      */
     protected function normalizeRational(mixed $value): ?float
     {
         if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-        if (!is_string($value)) {
+            $number = (float) $value;
+        } elseif (is_string($value)) {
+            $parts = explode('/', trim($value), 2);
+            if (!is_numeric($parts[0])) {
+                return null;
+            }
+            if (isset($parts[1]) && (!is_numeric($parts[1]) || (float) $parts[1] === 0.0)) {
+                return null;
+            }
+            $number = isset($parts[1]) ? (float) $parts[0] / (float) $parts[1] : (float) $parts[0];
+        } else {
             return null;
         }
 
-        $parts = explode('/', trim($value), 2);
-        if (!is_numeric($parts[0])) {
-            return null;
-        }
-        if (!isset($parts[1])) {
-            return (float) $parts[0];
-        }
-        if (!is_numeric($parts[1]) || (float) $parts[1] === 0.0) {
-            return null;
-        }
-
-        return (float) $parts[0] / (float) $parts[1];
+        return is_finite($number) ? $number : null;
     }
 
     /**

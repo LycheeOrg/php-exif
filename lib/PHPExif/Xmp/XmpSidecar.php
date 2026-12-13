@@ -61,7 +61,13 @@ final class XmpSidecar
         }
 
         try {
-            return filesize($sidecar) > BinaryFile::MAX_READ ? [] : XmpParser::parse(file_get_contents($sidecar));
+            if (filesize($sidecar) > BinaryFile::MAX_READ) {
+                return [];
+            }
+            // Bounded too, in case the file grew since its size was checked.
+            $xml = file_get_contents($sidecar, false, null, 0, BinaryFile::MAX_READ + 1);
+
+            return strlen($xml) > BinaryFile::MAX_READ ? [] : XmpParser::parse($xml);
         } catch (\Throwable) {
             return [];
         }

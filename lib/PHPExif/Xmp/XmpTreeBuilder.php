@@ -2,6 +2,8 @@
 
 namespace PHPExif\Xmp;
 
+use PHPExif\Xmp\Container\BinaryFile;
+
 /**
  * SAX callbacks behind {@see XmpParser}: builds the tree of the first
  * `rdf:RDF` element and records the prefix declared for each namespace.
@@ -11,10 +13,10 @@ namespace PHPExif\Xmp;
  * is not even built.
  *
  * The tree takes about 300 bytes of memory per element, so a packet with more
- * than {@see MAX_NODES} elements and attributes yields nothing rather than
- * exhausting the memory of the process, which no exception handler could
- * recover from. Real packets are far below: a Lightroom edit with masks has
- * a few thousand nodes.
+ * than {@see MAX_NODES} elements and attributes, or more than {@see MAX_TEXT}
+ * bytes of text, yields nothing rather than exhausting the memory of the
+ * process, which no exception handler could recover from. Real packets are
+ * far below: a Lightroom edit with masks has a few thousand nodes.
  *
  * @internal
  */
@@ -27,6 +29,12 @@ final class XmpTreeBuilder
      */
     public const MAX_NODES = 100000;
 
+    /**
+     * Most bytes of text kept: those of the largest packet read. Text could
+     * only outgrow its packet through entities, which {@see XmpParser} refuses.
+     */
+    public const MAX_TEXT = BinaryFile::MAX_READ;
+
     private const RDF_RDF = Namespaces::RDF . self::SEPARATOR . 'RDF';
 
     /**
@@ -37,6 +45,8 @@ final class XmpTreeBuilder
     private ?XmlElement $rdf = null;
 
     private int $nodes = 0;
+
+    private int $textLength = 0;
 
     private bool $isTooLarge = false;
 
@@ -55,9 +65,7 @@ final class XmpTreeBuilder
         }
         $this->nodes += 1 + count($attributes);
         if ($this->nodes > self::MAX_NODES) {
-            // Drop the tree built so far, so its memory is freed at once.
-            $this->isTooLarge = true;
-            $this->open = [];
+            $this->giveUp();
 
             return;
         }
@@ -73,9 +81,16 @@ final class XmpTreeBuilder
     public function text(\XMLParser $parser, string $data): void
     {
         $element = end($this->open);
-        if (!$this->isDone() && $element !== false) {
-            $element->text .= $data;
+        if ($this->isDone() || $element === false) {
+            return;
         }
+        $this->textLength += strlen($data);
+        if ($this->textLength > self::MAX_TEXT) {
+            $this->giveUp();
+
+            return;
+        }
+        $element->text .= $data;
     }
 
     public function end(\XMLParser $parser, string $name): void
@@ -104,6 +119,15 @@ final class XmpTreeBuilder
     public function rdf(): ?XmlElement
     {
         return $this->rdf;
+    }
+
+    /**
+     * Drops the tree built so far, so its memory is freed at once, and builds no more.
+     */
+    private function giveUp(): void
+    {
+        $this->isTooLarge = true;
+        $this->open = [];
     }
 
     /**

@@ -171,8 +171,8 @@ class Xmp extends AbstractMapper
             self::CREATOR => $this->normalizeCreators($value),
             self::RATING => $this->normalizeRating($value),
             self::DATETIMEORIGINAL, self::DATECREATED, self::CREATEDATE => $this->normalizeDate($value),
-            self::GPSLATITUDE => $this->normalizeCoordinate($value, 'N', 'S'),
-            self::GPSLONGITUDE => $this->normalizeCoordinate($value, 'E', 'W'),
+            self::GPSLATITUDE => $this->normalizeCoordinate($value, 'N', 'S', 90),
+            self::GPSLONGITUDE => $this->normalizeCoordinate($value, 'E', 'W', 180),
             self::GPSALTITUDE => $this->normalizeAltitude($value, $data[self::GPSALTITUDEREF] ?? null),
             self::FNUMBER => $this->normalizeAperture($value),
             self::EXPOSURETIME => $this->normalizeExposureTime($value),
@@ -199,8 +199,9 @@ class Xmp extends AbstractMapper
      */
     protected function normalizeText(mixed $value): ?string
     {
+        $value = $this->unqualified($value);
         if (is_array($value)) {
-            $value = $value['x-default'] ?? reset($value);
+            $value = $this->unqualified($value['x-default'] ?? reset($value));
         }
         $text = $this->normalizeString($value);
         if ($text === null) {
@@ -217,6 +218,8 @@ class Xmp extends AbstractMapper
      */
     protected function normalizeList(mixed $value): ?array
     {
+        $value = $this->unqualified($value);
+        $value = is_array($value) ? array_map($this->unqualified(...), $value) : $value;
         $items = [];
         foreach ($this->normalizeKeywords($value) as $item) {
             $item = trim($item);
@@ -227,6 +230,18 @@ class Xmp extends AbstractMapper
         $items = array_values(array_unique($items));
 
         return $items === [] ? null : $items;
+    }
+
+    /**
+     * The value of a property written with qualifiers: `rdf:value` holds it,
+     * the other fields (`xmp:Label`…) qualify it.
+     *
+     * @param mixed $value
+     * @return mixed the value itself if it has no qualifier
+     */
+    private function unqualified(mixed $value): mixed
+    {
+        return is_array($value) && array_key_exists('rdf:value', $value) ? $value['rdf:value'] : $value;
     }
 
     /**
@@ -295,26 +310,33 @@ class Xmp extends AbstractMapper
      * @param mixed  $value    an XMP GPSCoordinate, or a decimal number
      * @param string $positive reference letter of positive values: N or E
      * @param string $negative reference letter of negative values: S or W
-     * @return float|null signed decimal degrees
+     * @param int    $limit    largest number of degrees: 90 or 180
+     * @return float|null signed decimal degrees; null if out of range,
+     *                    or minutes or seconds are 60 or more
      */
-    protected function normalizeCoordinate(mixed $value, string $positive, string $negative): ?float
+    protected function normalizeCoordinate(mixed $value, string $positive, string $negative, int $limit): ?float
     {
         $value = $this->normalizeText($value);
         if ($value === null) {
             return null;
         }
         $value = str_replace(' ', '', $value);
-        if (preg_match(self::COORDINATE, $value, $matches) !== 1 || !isset($matches[4])) {
-            return is_numeric($value) ? round((float) $value, self::ROUNDING_PRECISION) : null;
-        }
-
-        $reference = strtoupper($matches[4]);
-        if ($reference !== $positive && $reference !== $negative) {
+        if (preg_match(self::COORDINATE, $value, $matches) === 1 && isset($matches[4])) {
+            $reference = strtoupper($matches[4]);
+            $minutes = (float) $matches[2];
+            $seconds = (float) $matches[3];
+            if (($reference !== $positive && $reference !== $negative) || $minutes >= 60 || $seconds >= 60) {
+                return null;
+            }
+            $degrees = ($reference === $negative ? -1 : 1) * ((float) $matches[1] + $minutes / 60 + $seconds / 3600);
+        } elseif (is_numeric($value)) {
+            $degrees = (float) $value;
+        } else {
             return null;
         }
-        $degrees = (float) $matches[1] + (float) $matches[2] / 60 + (float) $matches[3] / 3600;
 
-        return round(($reference === $negative ? -1 : 1) * $degrees, self::ROUNDING_PRECISION);
+        // abs() of an overflowing number ("1e309") is INF, which is out of range too.
+        return abs($degrees) <= $limit ? round($degrees, self::ROUNDING_PRECISION) : null;
     }
 
     /**
@@ -341,8 +363,12 @@ class Xmp extends AbstractMapper
     protected function normalizeExposureTime(mixed $value): ?string
     {
         $seconds = $this->normalizeRational($this->normalizeText($value));
+        // An exposure so short that its reciprocal is no integer could not be printed "1/n".
+        if ($seconds === null || $seconds <= 0 || 1 / $seconds >= PHP_INT_MAX) {
+            return null;
+        }
 
-        return $seconds === null || $seconds <= 0 ? null : $this->formatExposureTime($seconds);
+        return $this->formatExposureTime($seconds);
     }
 
     /**

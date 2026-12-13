@@ -103,6 +103,8 @@ final class LightroomEdit
         'CircularGradientBasedCorrections',
         'MaskGroupBasedCorrections',
         'RetouchAreas',
+        // Spot removal of Lightroom 4 to 7, before RetouchAreas
+        'RetouchInfo',
     ];
 
     /**

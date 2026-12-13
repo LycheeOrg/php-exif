@@ -21,6 +21,8 @@ class XmpWriterTest extends TestCase
             'crs:Empty' => [],
             'dc:description' => ['x-default' => "two\nlines"],
             'xmp:Label' => "tab\tseparated",
+            'crs:Group' => "carriage\rreturn",
+            'crs:ShortName' => "windows\r\nlines",
         ];
 
         $this->assertSame($properties, XmpParser::parse(XmpWriter::write($properties)));
