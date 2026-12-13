@@ -82,6 +82,16 @@ class ExifTest extends \PHPUnit\Framework\TestCase
         $this->assertEquals($this->exif, $result);
     }
 
+    #[Group('exif')]
+    public function testXmp()
+    {
+        $xmp = new \PHPExif\Xmp([\PHPExif\Xmp::RATING => 3]);
+
+        $this->assertFalse($this->exif->getXmp());
+        $this->assertSame($this->exif, $this->exif->setXmp($xmp));
+        $this->assertSame($xmp, $this->exif->getXmp());
+    }
+
     /**
      *
      * @param string $accessor

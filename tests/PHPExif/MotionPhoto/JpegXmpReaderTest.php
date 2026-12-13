@@ -50,6 +50,56 @@ class JpegXmpReaderTest extends TestCase
         self::assertNull($header?->xmp);
     }
 
+    #[Group('xmp')]
+    public function testExtendedXmpIsCollectedWhenAskedFor(): void
+    {
+        $bytes = self::SOI .
+            self::segment(0xE1, self::XMP_NAMESPACE . self::XMP) .
+            self::segment(0xE1, self::EXTENDED_XMP_NAMESPACE . 'first') .
+            self::segment(0xE1, self::EXTENDED_XMP_NAMESPACE . 'second') .
+            self::scan();
+
+        self::assertSame([], $this->read($bytes)?->extendedXmp);
+        self::assertSame(['first', 'second'], $this->read($bytes, true)?->extendedXmp);
+        self::assertSame(self::XMP, $this->read($bytes, true)?->xmp);
+    }
+
+    #[Group('xmp')]
+    public function testFirstStandardPacketWinsWhileCollectingExtendedXmp(): void
+    {
+        $header = $this->read(self::SOI .
+            self::segment(0xE1, self::XMP_NAMESPACE . self::XMP) .
+            self::segment(0xE1, self::XMP_NAMESPACE . '<second/>') .
+            self::scan(), true);
+
+        self::assertSame(self::XMP, $header?->xmp);
+    }
+
+    #[Group('xmp')]
+    public function testSegmentLimit(): void
+    {
+        // The XMP segment and the start of scan count among the segments.
+        $file = static fn (int $comments): string => self::SOI .
+            str_repeat(self::segment(0xFE, ''), $comments) .
+            self::segment(0xE1, self::XMP_NAMESPACE . self::XMP) .
+            self::scan();
+
+        self::assertSame(self::XMP, $this->read($file(JpegXmpReader::MAX_SEGMENTS - 2))?->xmp);
+        self::assertNull($this->read($file(JpegXmpReader::MAX_SEGMENTS - 1)));
+    }
+
+    #[Group('xmp')]
+    public function testFillByteLimit(): void
+    {
+        $file = static fn (int $fillBytes): string => self::SOI .
+            str_repeat("\xFF", $fillBytes) .
+            self::segment(0xE1, self::XMP_NAMESPACE . self::XMP) .
+            self::scan();
+
+        self::assertSame(self::XMP, $this->read($file(JpegXmpReader::MAX_FILL_BYTES))?->xmp);
+        self::assertNull($this->read($file(JpegXmpReader::MAX_FILL_BYTES + 1)));
+    }
+
     #[Group('motionphoto')]
     public function testFirstStandardPacketWins(): void
     {
@@ -120,13 +170,13 @@ class JpegXmpReaderTest extends TestCase
         self::assertNull($this->read(self::SOI . "\x00\xE1\x00\x04ab" . self::scan()));
     }
 
-    private function read(string $bytes): ?JpegHeader
+    private function read(string $bytes, bool $withExtendedXmp = false): ?JpegHeader
     {
         $stream = fopen('php://memory', 'r+b');
         fwrite($stream, $bytes);
         rewind($stream);
         try {
-            return JpegXmpReader::read($stream, strlen($bytes));
+            return JpegXmpReader::read($stream, strlen($bytes), $withExtendedXmp);
         } finally {
             fclose($stream);
         }

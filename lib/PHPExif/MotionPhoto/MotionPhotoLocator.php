@@ -37,13 +37,18 @@ final class MotionPhotoLocator
             return 0;
         }
 
-        $stream = fopen($path, 'rb');
+        // Opened inside the try: the file may go away after the checks above.
+        $stream = null;
         try {
+            $stream = fopen($path, 'rb');
+
             return self::locateInStream($stream, filesize($path));
         } catch (\Throwable) {
             return 0;
         } finally {
-            fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
     }
 

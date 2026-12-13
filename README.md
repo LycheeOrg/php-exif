@@ -19,6 +19,9 @@ PHPExif serves as a wrapper around some native or CLI tools which access this EX
 * [FFmpeg/FFprobe](https://ffmpeg.org) adapter (wrapper for the exiftool binary) [videos]
 * [Imagick](https://www.php.net/manual/de/book.imagick.php) adapter [images]
 
+Whatever the adapter, the [XMP metadata](Resources/doc/usage.md#xmp-metadata) of
+the file and of its sidecar is read too, Lightroom edits included.
+
 ## Installation (composer)
 
 ```sh
